@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1f5f8b">
+<title>Parth</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #ffffff; --ink: #1d1d1b; --muted: #66655f; --line: #dcd9cf;
+    --accent: #1f5f8b; --accent-ink: #ffffff; --bad: #a3352a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141413; --card: #1d1d1b; --ink: #ecebe6; --muted: #a3a29b; --line: #34332f;
+      --accent: #74b4de; --accent-ink: #0b1a25; --bad: #e88d82;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 420px; margin: 14vh auto 0; padding: 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
+  h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -0.01em; }
+  #msg { margin: 0 0 18px; color: var(--muted); }
+  #msg.bad { color: var(--bad); }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input { width: 100%; font: inherit; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px;
+          background: var(--bg); color: var(--ink); }
+  input:focus-visible, a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .btn { display: block; width: 100%; margin-top: 14px; padding: 12px; border: 0; border-radius: 10px; text-align: center;
+         background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .alt { display: block; margin-top: 14px; color: var(--accent); word-break: break-all; }
+  .hint { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+  .link { margin-top: 16px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px;
+          text-decoration: underline; cursor: pointer; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>Parth</h1>
+    <p id="msg" role="status" aria-live="polite">Finding Parth…</p>
+
+    <form id="ask" hidden>
+      <label for="code">College code</label>
+      <input id="code" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      <button class="btn" type="submit">Open Parth</button>
+      <p class="hint">Your HOD has the code. You type it once on each phone or PC; after that this page opens Parth by itself.</p>
+    </form>
+
+    <div id="go" hidden>
+      <a id="open" class="btn" href="#">Open Parth</a>
+      <a id="lan" class="alt" href="#" hidden></a>
+      <p id="when" class="hint"></p>
+      <button id="forget" class="link" type="button">Forget the code on this device</button>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+  const KEY = "parth.code";
+  const $ = (s) => document.querySelector(s);
+  const store = {
+    get() { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } },
+    set(v) { try { localStorage.setItem(KEY, v); } catch (e) {} },
+    del() { try { localStorage.removeItem(KEY); } catch (e) {} },
+  };
+  const norm = (c) => (c || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const say = (text, bad) => { const m = $("#msg"); m.textContent = text; m.classList.toggle("bad", !!bad); };
+  const stay = new URLSearchParams(location.search).has("stay");
+  let note = null;
+
+  async function fetchNote() {
+    const r = await fetch("where.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("note " + r.status);
+    return r.json();
+  }
+
+  // The note is the Mac's current addresses, encrypted with the college code (AES-GCM, key from PBKDF2-SHA256).
+  async function unseal(n, code) {
+    const enc = new TextEncoder();
+    const base = await crypto.subtle.importKey("raw", enc.encode(norm(code)), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey(
+      { name: "PBKDF2", hash: "SHA-256", salt: bytes(n.salt), iterations: n.iter },
+      base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(n.iv) }, key, bytes(n.ct));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+
+  function ask(text, bad) {
+    $("#go").hidden = true;
+    $("#ask").hidden = false;
+    say(text, bad);
+    $("#code").focus();
+  }
+
+  function show(w, forward) {
+    $("#ask").hidden = true;
+    $("#go").hidden = false;
+    const open = $("#open"), lan = $("#lan");
+    if (w.url) { open.href = w.url; open.hidden = false; } else { open.hidden = true; }
+    if (w.lan) { lan.href = w.lan; lan.textContent = "On the college network: " + w.lan.replace(/^https?:\/\//, ""); lan.hidden = false; }
+    else { lan.hidden = true; }
+    const at = w.at ? new Date(w.at) : null;
+    $("#when").textContent = at && !isNaN(at) ? "Address last changed " + at.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) + "." : "";
+    if (!w.url) { say("Parth is open only on the college network right now."); return; }
+    if (forward && !stay) { say("Opening Parth…"); location.replace(w.url); }
+    else { say("Parth is ready."); }
+  }
+
+  async function start() {
+    try { note = await fetchNote(); }
+    catch (e) { say("Can't reach the page that knows where Parth is. Check the internet connection, then reload.", true); return; }
+    const code = store.get();
+    if (!code) { ask("Type the college code to open Parth."); return; }
+    try { show(await unseal(note, code), true); }
+    catch (e) { store.del(); ask("The code has changed. Type the new one.", true); }
+  }
+
+  $("#ask").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const code = $("#code").value;
+    if (!note) { await start(); return; }
+    try { const w = await unseal(note, code); store.set(code); show(w, true); }
+    catch (e) { ask("That code didn't work. Check it and try again.", true); }
+  });
+
+  $("#forget").addEventListener("click", () => { store.del(); $("#code").value = ""; ask("Code forgotten on this device."); });
+
+  if (!window.crypto || !crypto.subtle) { say("This browser is too old to open Parth from here. Use Chrome.", true); return; }
+  start();
+})();
+</script>
+</body>
+</html>
