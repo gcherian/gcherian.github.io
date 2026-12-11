@@ -69,15 +69,8 @@
   .s1 { --bar: var(--b1); --tc: var(--t1); } .s2 { --bar: var(--b2); --tc: var(--t2); } .s3 { --bar: var(--b3); --tc: var(--t3); }
   .s4 { --bar: var(--b4); --tc: var(--t4); } .s5 { --bar: var(--b5); --tc: var(--t5); } .s6 { --bar: var(--b6); --tc: var(--t6); }
 
-  /* Research cards */
-  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 30px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 24px 26px; }
-  .card .num { font: 700 14px/1 var(--display); color: var(--eyebrow); letter-spacing: .06em; }
   .card h3 { margin: 8px 0 10px; }
-  .card .q { margin: 0 0 14px; font-style: italic; color: var(--ink); }
-  .card dl { margin: 0; }
-  .card dt { font: 600 13px/1.2 var(--body); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-top: 12px; }
-  .card dd { margin: 4px 0 0; font-size: 16px; }
 
   /* Parth */
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 28px; }
@@ -113,7 +106,6 @@
     .seek { grid-template-columns: 1fr; }
     .timeline { grid-template-columns: 1fr; row-gap: 0; }
     .timeline li { border-top: 0; border-left: 5px solid var(--bar); padding: 4px 0 22px 18px; }
-    .grid2 { grid-template-columns: 1fr; }
   }
   @media print {
     body { background: #fff; font-size: 12pt; }
@@ -165,64 +157,8 @@
     </ol>
   </section>
 
-  <section class="wrap" aria-labelledby="next">
-    <p class="eyebrow">Research directions</p>
-    <h2 id="next">What I want to work on next</h2>
-    <p class="lead">Four questions, each grounded in a system I have built and can run. Parth, described below, is the test bed.</p>
-
-    <div class="grid2">
-      <article class="card">
-        <div class="num">01</div>
-        <h3>Evaluating learning, not answers</h3>
-        <p class="q">Can an automated evaluator tell whether a student learned a concept, measured by transfer to a case they have not seen?</p>
-        <dl>
-          <dt>Built</dt>
-          <dd>Parth Lens experiments run predict → interact → extract the idea → transfer it. An append-only ledger stores each evaluator’s prediction next to the learning later observed, so evaluator calibration is measured against outcomes rather than assumed.</dd>
-          <dt>Next</dt>
-          <dd>Calibration studies of LLM evaluators against observed transfer; learner personas as a test bed before any student sees an experiment.</dd>
-        </dl>
-      </article>
-
-      <article class="card">
-        <div class="num">02</div>
-        <h3>Retrieval conditioned on a model of the learner</h3>
-        <p class="q">When should the same question retrieve different evidence, in a different order, for different learners?</p>
-        <dl>
-          <dt>Built</dt>
-          <dd>Graph-augmented personalized RAG: dense retrieval with BAAI/bge-m3 (English, Hindi, Hinglish), constrained by curriculum metadata, a prerequisite and misconception graph, and a persistent learner state.</dd>
-          <dt>Next</dt>
-          <dd>Ablations that separate the contributions of graph neighborhood, learner state and embedding similarity; hybrid lexical–dense reranking where source fidelity matters.</dd>
-        </dl>
-      </article>
-
-      <article class="card">
-        <div class="num">03</div>
-        <h3>Memory with provenance: fact apart from meaning</h3>
-        <p class="q">How should an AI system store what it observed apart from what it inferred, so its model of a person can be revised, audited and explained?</p>
-        <dl>
-          <dt>Built</dt>
-          <dd>BrainDB, a design begun at Reliance that separates facts from meaning. Parth assembles three explicit context layers (curriculum, learner, conversation) and keeps source lineage for teacher review. Bi-temporal data work at Goldman Sachs (Reladomo) informs both.</dd>
-          <dt>Next</dt>
-          <dd>A bi-temporal learner memory that records what the system believed about a learner and when; tests of how context order and trust scope affect grounding and prompt-injection exposure.</dd>
-        </dl>
-      </article>
-
-      <article class="card">
-        <div class="num">04</div>
-        <h3>Agents that run experiments under human approval</h3>
-        <p class="q">Can agents propose, test and retire teaching experiments, with every numerical explanation checked against an executable simulation?</p>
-        <dl>
-          <dt>Built</dt>
-          <dd>A Telescope–Prism–Microscope agent architecture for research discovery, experiment design and evaluation. Experiments move candidate → trial → adopted → retired, gated by teacher approval. Local-model drafts are repaired by stronger models.</dd>
-          <dt>Next</dt>
-          <dd>The cost–quality frontier of small-model drafting with large-model repair; automated verification of explanations against runnable experiments.</dd>
-        </dl>
-      </article>
-    </div>
-  </section>
-
   <section class="wrap" aria-labelledby="parth">
-    <p class="eyebrow">The test bed</p>
+    <p class="eyebrow">Current work</p>
     <h2 id="parth">Parth, a personal AI mentor</h2>
     <p class="lead">Parth is a working product I designed and built: a mentor for students, briefings and teaching sequences for teachers, and reports for parents. It is in pilot at Amal Jyothi College of Engineering.</p>
 
@@ -232,6 +168,7 @@
         <ul>
           <li>Modular FastAPI services (tutor runtime, orchestration kernel, curriculum retrieval, learner state, teacher and parent workflows) over PostgreSQL.</li>
           <li>Curriculum ingestion for NCERT, Khan Academy and school material, preserving board, grade, subject, chapter and concept metadata.</li>
+          <li>Graph-augmented personalized RAG: BAAI/bge-m3 retrieval (English, Hindi, Hinglish) constrained by curriculum metadata, a prerequisite and misconception graph, and a persistent learner state.</li>
           <li>Model-agnostic: retrieval and context assembly are owned by the application, so the foundation model can be replaced.</li>
         </ul>
       </article>
@@ -239,7 +176,8 @@
         <h3>Parth Lens</h3>
         <ul>
           <li>Career and course discovery from short interactive experiments instead of questionnaires.</li>
-          <li>Transfer performance, exploration choices and revealed preferences inform career conversations.</li>
+          <li>Each experiment runs predict → interact → extract the idea → transfer it. Transfer performance, exploration choices and revealed preferences inform career conversations.</li>
+          <li>Evaluator predictions are logged in an append-only ledger beside the learning later observed, so automated evaluation is calibrated against outcomes.</li>
           <li>The Sphere learner map places fields by international education code and depth by school year, linking experiments, syllabus units and course pathways.</li>
         </ul>
       </article>
@@ -247,6 +185,7 @@
         <h3>Consent and governance</h3>
         <ul>
           <li>DID-based authentication, consent and delegation, with audited access.</li>
+          <li>Experiments move candidate → trial → adopted → retired, gated by teacher approval.</li>
           <li>Learner evidence stays local to the school.</li>
           <li>Experiments can be shared across schools; each school validates learning outcomes independently.</li>
         </ul>
