@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Song Analyzer</title>
+<meta name="application-version" content="4-noise-filtered" />
 <meta name="description" content="A standalone music analyzer for microphone, local audio and local video, with live numbered piano and guitar chord displays." />
 <style>
 :root {
@@ -135,6 +136,7 @@ footer code { font-family: var(--font-mono); }
 .signal { height:7px; width:80px; background:var(--surface-2); border-radius:99px; overflow:hidden; }
 .signal-fill { height:100%; background:var(--you); width:0%; transition:width 120ms; }
 .note-sub { font-size:.85rem; color:var(--ink-dim); }
+@media(max-width:820px){ .quad > [aria-label="Video"]{order:1} .quad > [aria-label="Piano"]{order:2} .quad > [aria-label="Guitar"]{order:3} .quad > [aria-label="Lyrics and notes"]{order:4} }
 @media(max-width:480px) {
   .wrap { padding:18px 12px 35px; }
   .panel { padding:14px; }
@@ -171,9 +173,15 @@ footer code { font-family: var(--font-mono); }
     <button class="btn" id="btn-test" type="button" title="Test the analyzer with a silent, known G7 chord signal">Test analyzer</button>
     <label class="sensitivity" for="mic-sensitivity">Mic sensitivity
       <select id="mic-sensitivity" aria-label="Microphone sensitivity">
-        <option value="normal" selected>Normal</option>
+        <option value="normal" selected>Normal (noise filtered)</option>
         <option value="high">High (quiet music)</option>
         <option value="low">Low (noisy room)</option>
+      </select>
+    </label>
+    <label class="sensitivity" for="pitch-mode">Pitch display
+      <select id="pitch-mode" aria-label="Pitch display mode">
+        <option value="chords" selected>Notes &amp; chords</option>
+        <option value="single">Strongest note only</option>
       </select>
     </label>
     <audio class="audio-player" id="audio-player" controls preload="metadata" hidden></audio>
@@ -205,7 +213,7 @@ footer code { font-family: var(--font-mono); }
         <a id="youtube-external" target="_blank" rel="noopener noreferrer" hidden>Open on YouTube ↗</a>
         <button id="btn-clear-video" class="btn" type="button" hidden>Close video</button>
       </div>
-      <p class="hint" id="video-hint" style="margin-top:10px;margin-bottom:0;">Local videos play and analyze their audio directly. YouTube is a reference player only and does not supply audio to this analyzer. Loading a reference will not turn off a microphone that is already listening.</p>
+      <p class="hint" id="video-hint" style="margin-top:10px;margin-bottom:0;">Local videos drive the analyzer directly. YouTube playback alone cannot illuminate the instruments because the embedded player does not expose audio samples. For direct detection use a local audio/video file; for live sound use the microphone.</p>
     </section>
 
     <section class="panel" aria-label="Lyrics and notes">
@@ -226,7 +234,7 @@ footer code { font-family: var(--font-mono); }
   </div>
 
   <footer>
-    Runs entirely in your browser; no installation or server is required for local audio and video (subject to browser support). The microphone requires browser permission and may require HTTPS or localhost on some devices. Live keys and frets display the measured FFT pitch classes immediately; chord names are smoothed separately and matched against major, minor, and seventh-chord templates. It is an estimate, not a definitive transcription; complex mixes and inversions can be ambiguous.
+    Runs entirely in your browser; no installation or server is required for local audio and video (subject to browser support). The microphone requires browser permission and may require HTTPS or localhost on some devices. Live keys and frets highlight at most four supported pitches, after rejecting diffuse noise and discounting harmonic overtones. Chord labels are estimated from the measured pitches. It is an estimate, not a definitive transcription; complex mixes and inversions can be ambiguous.
   </footer>
 </div>
 
@@ -295,25 +303,28 @@ footer code { font-family: var(--font-mono); }
     });
   }
 
-  // Streamed note strengths drive the visual instruments directly. A note need
-  // not survive the chord-name debounce before its keys/frets move.
+  // Animate only the pitch classes supported by the recognizer, not every
+  // non-zero chroma bin. On a chord change, older unrelated notes release.
   const liveLevels = new Float32Array(12);
-  function drawLive(chroma, clear=false){
-    const peak = chroma ? Math.max(...chroma) : 0;
-    const targets = chroma && peak>0
-      ? chroma.map(value=>value/peak>=.25 ? value/peak : 0)
-      : Array(12).fill(0);
-    // Release quickly, but keep keys briefly lit between FFT frames.
+  const liveVotes = new Uint8Array(12);
+  function drawLive(chroma, pcs=[], clear=false){
+    const ranked = Array.from(new Set(pcs)).sort((a,b)=>(chroma?.[b]||0)-(chroma?.[a]||0));
+    const cap = $("pitch-mode").value==="single" && active!=="test" ? 1 : 4;
+    const selected = new Set(ranked.slice(0,cap));
+    const peak=chroma?Math.max(...chroma):0;
     for(let pc=0;pc<12;pc++){
-      const target=targets[pc];
-      liveLevels[pc]=clear?0:Math.max(target,liveLevels[pc]*.47);
-      const on=liveLevels[pc]>=.16;
+      const target=!clear&&selected.has(pc)&&peak>0?chroma[pc]/peak:0;
+      liveVotes[pc]=target>0?Math.min(3,liveVotes[pc]+1):0;
+      // Two consecutive measurements prevent random FFT spikes flashing a key.
+      // A rejected or changed pitch is released immediately, not accumulated.
+      const on=liveVotes[pc]>=2;
+      liveLevels[pc]=on?Math.max(target,liveLevels[pc]*.65):0;
       for(const el of [...(pianoKeyEls[pc]||[]),...(fretEls[pc]||[])]){
         el.classList.toggle("active",on);
         el.style.setProperty("--activity",liveLevels[pc].toFixed(2));
       }
     }
-    const live=Array.from(liveLevels).map((v,pc)=>({v,pc})).filter(x=>x.v>=.16)
+    const live=Array.from(liveLevels).map((v,pc)=>({v,pc})).filter(x=>x.v>0)
       .sort((a,b)=>b.v-a.v).map(x=>NOTE_NAMES[x.pc]);
     $("pitch-list").textContent=live.length?live.join(" · "):"—";
   }
@@ -332,46 +343,65 @@ footer code { font-family: var(--font-mono); }
     }
   }
   const SILENCE = {kind:"silence",label:"–",pcs:[],sim:0};
-  function chromaFromSpectrum(data, binHz, floorDb=-105) {
-    const chroma = Array(12).fill(0);
-    const bass = Array(12).fill(0);
-    let maxDb=-Infinity;
+  function chromaFromSpectrum(data, binHz, floorDb=-104, prominenceDb=15) {
+    const chroma=Array(12).fill(0), bass=Array(12).fill(0);
     const begin=Math.max(2,Math.ceil(65/binHz));
-    const end=Math.min(data.length-2,Math.floor(3500/binHz));
-    // Reject featureless background noise rather than confusing it with music.
+    const end=Math.min(data.length-15,Math.floor(3500/binHz));
+    const finite=x=>Number.isFinite(x)?x:-180;
+    const median=a=>{a.sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:-180};
+    let maxDb=-Infinity;
     const noiseSamples=[];
     for(let i=begin;i<=end;i++){
-      maxDb=Math.max(maxDb,data[i]);
-      if(i%8===0 && Number.isFinite(data[i]))noiseSamples.push(data[i]);
+      maxDb=Math.max(maxDb,finite(data[i]));
+      if(i%8===0)noiseSamples.push(finite(data[i]));
     }
-    noiseSamples.sort((a,b)=>a-b);
-    const noiseFloor=noiseSamples.length?noiseSamples[Math.floor(noiseSamples.length/2)]:-160;
-    if(maxDb<floorDb || maxDb<noiseFloor+8) return {chroma,bass};
+    // Broadband hiss/noise contributes energy to all classes but no clear pitch.
+    const noiseFloor=median(noiseSamples);
+    if(maxDb<floorDb||maxDb-noiseFloor<prominenceDb+2)return {chroma,bass};
+    const peaks=[];
     for(let i=begin;i<=end;i++){
-      const mid=data[i], left=data[i-1], right=data[i+1];
-      if(mid < maxDb-35 || mid <= left || mid < right || !Number.isFinite(mid)) continue;
-      const denom=left - 2*mid + right;
-      const delta=Number.isFinite(denom) && Math.abs(denom)>1e-6 ?
-        Math.max(-0.5,Math.min(0.5,0.5*(left-right)/denom)) : 0;
+      const mid=finite(data[i]),left=finite(data[i-1]),right=finite(data[i+1]);
+      if(mid<floorDb||mid<maxDb-30||mid<=left||mid<right)continue;
+      // A real sinusoidal partial stands above its *local* noise floor.
+      // Exclude its FFT main lobe (±4 bins) from the baseline.
+      const nearby=[];
+      for(let j=6;j<=14;j++){
+        if(i-j>=1)nearby.push(finite(data[i-j]));
+        if(i+j<data.length)nearby.push(finite(data[i+j]));
+      }
+      const prominence=mid-median(nearby);
+      if(prominence<prominenceDb)continue;
+      const denom=left-2*mid+right;
+      const delta=Math.abs(denom)>1e-6?Math.max(-.5,Math.min(.5,.5*(left-right)/denom)):0;
       const hz=(i+delta)*binHz;
-      const midi=69+12*Math.log2(hz/440);
-      const nearest=Math.round(midi);
-      if(Math.abs(midi-nearest)>0.48)continue;
-      const pc=(nearest%12+12)%12;
-      const magnitude=Math.pow(10,(mid-maxDb)/20);
-      const weight=magnitude / Math.sqrt(Math.max(1,hz/230));
-      chroma[pc]+=weight;
-      if(hz<350)bass[pc]+=weight;
+      const midi=69+12*Math.log2(hz/440), nearest=Math.round(midi);
+      if(Math.abs(midi-nearest)>.43)continue;
+      peaks.push({hz,db:mid,pc:(nearest%12+12)%12});
     }
-    const normalize=a=>{const sum=a.reduce((x,y)=>x+y,0); return sum>0?a.map(x=>x/sum):a;};
+    // Fundamentals and their harmonic overtones should not be counted as
+    // independent notes. Discount a weaker upper partial of a lower pitch.
+    peaks.sort((a,b)=>a.hz-b.hz);
+    for(let i=0;i<peaks.length;i++){
+      const p=peaks[i];
+      const harmonic=peaks.slice(0,i).some(q=>{
+        const ratio=p.hz/q.hz,n=Math.round(ratio);
+        return n>=2&&n<=12&&Math.abs(p.hz-n*q.hz)<Math.max(2*binHz,p.hz*.009)&&q.db>=p.db+1.5;
+      });
+      const weight=Math.pow(10,(p.db-maxDb)/20)/Math.sqrt(Math.max(1,p.hz/230))*(harmonic?.12:1);
+      chroma[p.pc]+=weight;
+      if(p.hz<350)bass[p.pc]+=weight;
+    }
+    const normalize=a=>{const sum=a.reduce((x,y)=>x+y,0);return sum>0?a.map(x=>x/sum):a;};
     return {chroma:normalize(chroma),bass:normalize(bass)};
   }
   function classifyMoment({chroma,bass}){
     const ranked=chroma.map((v,pc)=>({v,pc})).sort((a,b)=>b.v-a.v);
-    if(ranked[0].v===0)return SILENCE;
     const peak=ranked[0].v;
-    const strong=ranked.filter(r=>r.v>=peak*0.26);
-    if(strong.length===1 || (strong.length===2 && ranked[1].v<peak*.38)){
+    const topFour=ranked.slice(0,4).reduce((sum,r)=>sum+r.v,0);
+    // A near-flat 12-class chroma vector is not a chord. Ignore it.
+    if(peak<.17||topFour<.66)return SILENCE;
+    const strong=ranked.filter(r=>r.v>=Math.max(peak*.40,.10)).slice(0,4);
+    if(strong.length===1 || (strong.length===2&&ranked[1].v<peak*.47)){
       const pc=ranked[0].pc;
       return {kind:"note",label:NOTE_VALS[pc]+" ("+NOTE_NAMES[pc]+")",pcs:[pc],sim:peak};
     }
@@ -380,17 +410,18 @@ footer code { font-family: var(--font-mono); }
     for(const t of TEMPLATES){
       const vals=t.pcs.map(pc=>chroma[pc]);
       const min=Math.min(...vals);
-      // Do not invent a third or seventh when it is absent.
-      if(min<peak*(t.pcs.length===4?.20:.24))continue;
+      // Chord members must have individual spectral support. Do not invent
+      // a third or seventh just because it improves template similarity.
+      if(min<Math.max(peak*.38,.095))continue;
       const coverage=vals.reduce((a,b)=>a+b,0);
       const cosine=coverage/(norm*Math.sqrt(t.pcs.length));
       const rootBonus=(bass[t.root]||0)*.075;
       const score=cosine*.75+coverage*.25+rootBonus-(t.pcs.length===4?.025:0);
       if(!best||score>best.score)best={...t,score,sim:cosine,coverage};
     }
-    if(!best || best.sim<.69 || best.coverage<.57){
-      const pcs=strong.slice(0,6).map(r=>r.pc);
-      return {kind:"notes",label:"Notes",pcs,sim:peak};
+    if(!best||best.sim<.82||best.coverage<.73){
+      if(!strong.length)return SILENCE;
+      return {kind:"notes",label:"Notes",pcs:strong.map(r=>r.pc),sim:peak};
     }
     return {kind:"chord",label:best.label,pcs:best.pcs,sim:best.sim};
   }
@@ -417,7 +448,7 @@ footer code { font-family: var(--font-mono); }
   }
   function resetDisplay(){
     pendingLabel=null;pendingCount=0;displayedLabel=null;
-    showResult(SILENCE,false); drawLive(null,true); setLevel(0,-Infinity);
+    showResult(SILENCE,false); drawLive(null,[],true); setLevel(0,-Infinity);
   }
   function setLevel(n,db){
     const value=Math.round(Math.max(0,Math.min(100,n)));
@@ -495,9 +526,9 @@ footer code { font-family: var(--font-mono); }
     if(pause){audio.pause();video.pause();}
   }
   const SENSITIVITY={
-    low:{rmsDb:-62,peakDb:-94},
-    normal:{rmsDb:-75,peakDb:-108},
-    high:{rmsDb:-86,peakDb:-120}
+    low:{rmsDb:-52,peakDb:-90,prominenceDb:20},
+    normal:{rmsDb:-65,peakDb:-102,prominenceDb:15},
+    high:{rmsDb:-78,peakDb:-115,prominenceDb:12}
   };
   function startLoop(){
     clearInterval(timer);
@@ -511,7 +542,7 @@ footer code { font-family: var(--font-mono); }
     function tick(){
       refreshSource();
       if(ctx.state!=="running"){
-        drawLive(null,true);setLevel(0,-Infinity);
+        drawLive(null,[],true);setLevel(0,-Infinity);
         micHint("Microphone is connected but browser audio is paused. Stop listening and tap Listen again.");
         return;
       }
@@ -535,10 +566,10 @@ footer code { font-family: var(--font-mono); }
       }
       quietFrames=0;
       analyser.getFloatFrequencyData(freq);
-      const spectrum=chromaFromSpectrum(freq,binHz,settings.peakDb);
-      // Update every FFT frame, independent of the slower text/history filter.
-      drawLive(spectrum.chroma);
+      const spectrum=chromaFromSpectrum(freq,binHz,settings.peakDb,settings.prominenceDb);
       const result=classifyMoment(spectrum);
+      // The visualizer displays only the selected, measured note set.
+      drawLive(spectrum.chroma,result.pcs);
       acceptIfStable(result);
       if(result.kind==="silence"){
         noPitchFrames++;
@@ -741,7 +772,7 @@ footer code { font-family: var(--font-mono); }
     $("youtube-external").href="https://www.youtube.com/watch?v="+id;
     $("youtube-external").hidden=false;
     $("btn-clear-video").hidden=false;
-    $("video-hint").textContent="Reference only: YouTube's audio is not passed to this analyzer. If the embed reports an error, use Open on YouTube. To analyze directly, use an audio or video file you own.";
+    $("video-hint").textContent="YouTube reference only: video playback by itself will not light the instruments. For direct analysis, select an audio or video file you own; for live sound, enable the microphone. If embedding fails, use Open on YouTube.";
     if(!active&&!micPending)status("YouTube reference selected. The analyzer still needs an input source: microphone for live sound, a local file, or Test analyzer.");
     refreshSource();
   }
