@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Song Analyzer</title>
-<meta name="application-version" content="4-noise-filtered" />
+<meta name="application-version" content="5-dark-when-off" />
 <meta name="description" content="A standalone music analyzer for microphone, local audio and local video, with live numbered piano and guitar chord displays." />
 <style>
 :root {
@@ -101,7 +101,6 @@ input[type="file"] { display: none; }
 }
 .pkey.white { top: 0; width: 52px; height: 190px; background: var(--ground); z-index: 1; box-shadow: 0 3px 0 var(--line); }
 .pkey.black { top: 0; width: 32px; height: 118px; background: #17110D; color: #EDE3D3; z-index: 2; border-color: #17110D; box-shadow: 0 3px 0 rgba(0,0,0,0.5); }
-.pkey.active { background: hsl(var(--hue) var(--wheel-s) var(--wheel-l)) !important; color: var(--ground) !important; font-weight: 700; transform: translateY(4px); box-shadow: 0 0 14px hsl(var(--hue) var(--wheel-s) var(--wheel-l) / 0.7) !important; }
 
 .fretboard { overflow-x: auto; padding: 4px 0 6px; }
 .fbgrid { display: grid; grid-template-columns: 46px repeat(13, 32px); row-gap: 4px; min-width: 480px; }
@@ -110,7 +109,6 @@ input[type="file"] { display: none; }
 .fbcell.fretlabel { color: var(--ink-dim); font-size: 0.6rem; border-bottom: none; }
 .fbcell.note-cell { position: relative; background: var(--ground); border-radius: 5px; margin: 1px; transition: transform 90ms ease, box-shadow 90ms ease, background 90ms ease; }
 .fbcell.note-cell.nut { border-right: 2px solid var(--line); }
-.fbcell.note-cell.active { background: hsl(var(--hue) var(--wheel-s) var(--wheel-l)) !important; color: var(--ground) !important; font-weight: 700; transform: scale(1.08); box-shadow: 0 0 12px hsl(var(--hue) var(--wheel-s) var(--wheel-l) / 0.8) !important; }
 
 textarea.notes { width: 100%; min-height: 220px; resize: vertical; background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; line-height: 1.6; }
 
@@ -151,15 +149,32 @@ footer code { font-family: var(--font-mono); }
 .sensitivity select { background:var(--surface-2); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; max-width:100%; }
 .live-notes { flex:1 1 100%; min-height:1.4em; }
 .signal { width:88px; }
-.pkey.active { transform:translateY(calc(2px + 4px * var(--activity, 0.5))); box-shadow:0 0 calc(5px + 18px * var(--activity, 0.5)) hsl(var(--hue) var(--wheel-s) var(--wheel-l) / .8) !important; }
-.fbcell.note-cell.active { transform:scale(calc(1.03 + .12 * var(--activity, 0.5))); box-shadow:0 0 calc(4px + 14px * var(--activity, 0.5)) hsl(var(--hue) var(--wheel-s) var(--wheel-l) / .8) !important; }
+/* Explicit binary state: neutral by default, saturated color only when detected.
+   No effect or transition can leave a released key looking illuminated. */
+.version-label { display:block; color:var(--ink-dim); font-size:.73rem; font-family:var(--font-mono); }
+.instrument-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.pitch-count { color:var(--ink-dim); font-size:.72rem; font-family:var(--font-mono); margin-bottom:12px; }
+.pkey, .fbcell.note-cell { transition:none; }
+.pkey.white { background:#383d4a; color:#d0d3df; border-color:#525666; box-shadow:none; }
+.pkey.black { background:#141620; color:#969baa; border-color:#0b0d13; box-shadow:none; }
+.fbcell.note-cell { background:#303442; color:#aeb3c2; border-color:#434858; box-shadow:none; }
+.pkey:not([data-lit="1"]), .fbcell.note-cell:not([data-lit="1"]) {
+  transform:none !important; box-shadow:none !important; filter:none !important;
+}
+.pkey[data-lit="1"], .fbcell.note-cell[data-lit="1"] {
+  background:hsl(var(--hue) 82% 58%) !important; color:#141620 !important;
+  border-color:hsl(var(--hue) 95% 75%) !important; font-weight:800;
+  box-shadow:0 0 9px hsl(var(--hue) 85% 59% / .65) !important;
+}
+.pkey[data-lit="1"] { transform:translateY(3px); }
+.fbcell.note-cell[data-lit="1"] { transform:scale(1.035); }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="masthead">
     <div class="monogram">P</div>
-    <h1>Song Analyzer</h1>
+    <div><h1>Song Analyzer</h1><span class="version-label">v5 · Dark when off</span></div>
   </header>
   <div class="tagline">Listen to music from your microphone, or play an audio or video file from your device. Follow the detected notes and chords on the numbered piano and guitar in real time.</div>
 
@@ -223,18 +238,18 @@ footer code { font-family: var(--font-mono); }
     </section>
 
     <section class="panel" aria-label="Piano">
-      <h2>Piano</h2>
+      <div class="instrument-heading"><h2>Piano</h2><span class="pitch-count" id="piano-count">0 of 12 notes lit</span></div>
       <div class="piano-stage"><div class="piano" id="piano"></div></div>
     </section>
 
     <section class="panel" aria-label="Guitar">
-      <h2>Guitar</h2>
+      <div class="instrument-heading"><h2>Guitar</h2><span class="pitch-count" id="guitar-count">0 of 12 pitches lit</span></div>
       <div class="fretboard"><div class="fbgrid" id="fretboard"></div></div>
     </section>
   </div>
 
   <footer>
-    Runs entirely in your browser; no installation or server is required for local audio and video (subject to browser support). The microphone requires browser permission and may require HTTPS or localhost on some devices. Live keys and frets highlight at most four supported pitches, after rejecting diffuse noise and discounting harmonic overtones. Chord labels are estimated from the measured pitches. It is an estimate, not a definitive transcription; complex mixes and inversions can be ambiguous.
+    Runs entirely in your browser; no installation or server is required for local audio and video (subject to browser support). The microphone requires browser permission and may require HTTPS or localhost on some devices. v5 · Inactive keys and frets are gray. Only detected pitches turn colorful (maximum four pitch classes). Chord labels are estimated from the measured pitches. It is an estimate, not a definitive transcription; complex mixes and inversions can be ambiguous.
   </footer>
 </div>
 
@@ -258,7 +273,7 @@ footer code { font-family: var(--font-mono); }
     WHITE.forEach((pc) => {
       const k = document.createElement("div");
       k.className = "pkey white"; k.style.left = (WHITE_X[pc] / 364 * 100) + "%";
-      k.style.setProperty("--hue", pc * 30);
+      k.style.setProperty("--hue", pc * 30); k.setAttribute("data-lit","0");
       k.textContent = NOTE_VALS[pc]; k.title = NOTE_NAMES[pc];
       el.appendChild(k);
       (pianoKeyEls[pc] = pianoKeyEls[pc] || []).push(k);
@@ -266,7 +281,7 @@ footer code { font-family: var(--font-mono); }
     BLACK.forEach((pc) => {
       const k = document.createElement("div");
       k.className = "pkey black"; k.style.left = (BLACK_X[pc] / 364 * 100) + "%";
-      k.style.setProperty("--hue", pc * 30);
+      k.style.setProperty("--hue", pc * 30); k.setAttribute("data-lit","0");
       k.textContent = NOTE_VALS[pc]; k.title = NOTE_NAMES[pc];
       el.appendChild(k);
       (pianoKeyEls[pc] = pianoKeyEls[pc] || []).push(k);
@@ -295,7 +310,7 @@ footer code { font-family: var(--font-mono); }
         const pc = (s.pc + f) % 12;
         const cell = document.createElement("div");
         cell.className = "fbcell note-cell" + (f === 0 ? " nut" : "");
-        cell.style.setProperty("--hue", pc * 30);
+        cell.style.setProperty("--hue", pc * 30); cell.setAttribute("data-lit","0");
         cell.textContent = NOTE_VALS[pc]; cell.title = NOTE_NAMES[pc];
         grid.appendChild(cell);
         (fretEls[pc] = fretEls[pc] || []).push(cell);
@@ -313,20 +328,23 @@ footer code { font-family: var(--font-mono); }
     const selected = new Set(ranked.slice(0,cap));
     const peak=chroma?Math.max(...chroma):0;
     for(let pc=0;pc<12;pc++){
-      const target=!clear&&selected.has(pc)&&peak>0?chroma[pc]/peak:0;
+      const target=!clear&&selected.has(pc)&&peak>0&&Number.isFinite(chroma[pc])?chroma[pc]/peak:0;
       liveVotes[pc]=target>0?Math.min(3,liveVotes[pc]+1):0;
       // Two consecutive measurements prevent random FFT spikes flashing a key.
       // A rejected or changed pitch is released immediately, not accumulated.
-      const on=liveVotes[pc]>=2;
+      const on=target>0&&liveVotes[pc]>=2;
       liveLevels[pc]=on?Math.max(target,liveLevels[pc]*.65):0;
       for(const el of [...(pianoKeyEls[pc]||[]),...(fretEls[pc]||[])]){
         el.classList.toggle("active",on);
+        el.setAttribute("data-lit",on?"1":"0");
         el.style.setProperty("--activity",liveLevels[pc].toFixed(2));
       }
     }
     const live=Array.from(liveLevels).map((v,pc)=>({v,pc})).filter(x=>x.v>0)
       .sort((a,b)=>b.v-a.v).map(x=>NOTE_NAMES[x.pc]);
     $("pitch-list").textContent=live.length?live.join(" · "):"—";
+    $("piano-count").textContent=live.length+" of 12 notes lit";
+    $("guitar-count").textContent=live.length+" of 12 pitches lit";
   }
 
   // ── Chord recognition ────────────────────────────────────────────────
