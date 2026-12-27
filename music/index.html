@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Song Analyzer</title>
+<meta name="description" content="A standalone music analyzer for microphone, local audio and local video, with live numbered piano and guitar chord displays." />
+<style>
+:root {
+  --ground: #F3F1E8; --surface: #E7E3D3; --surface-2: #DCD6C0;
+  --ink: #1E2130; --ink-dim: #5B5F72; --accent: #A9791F; --you: #2E7D6B;
+  --line: rgba(30,33,48,0.16); --shadow: rgba(30,33,48,0.14);
+  --wheel-s: 62%; --wheel-l: 42%; --wheel-l-dim: 88%;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #12141C; --surface: #1B1E2A; --surface-2: #242838;
+    --ink: #F2EFE6; --ink-dim: #9BA0B4; --accent: #E3B34C; --you: #63C7AE;
+    --line: rgba(242,239,230,0.14); --shadow: rgba(0,0,0,0.45);
+    --wheel-s: 68%; --wheel-l: 58%; --wheel-l-dim: 24%;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #12141C; --surface: #1B1E2A; --surface-2: #242838;
+  --ink: #F2EFE6; --ink-dim: #9BA0B4; --accent: #E3B34C; --you: #63C7AE;
+  --line: rgba(242,239,230,0.14); --shadow: rgba(0,0,0,0.45);
+  --wheel-s: 68%; --wheel-l: 58%; --wheel-l-dim: 24%;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { background: var(--ground); color: var(--ink); font-family: var(--font-body); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+button, input, textarea { font-family: inherit; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 30px 20px 60px; }
+.masthead { display: flex; align-items: center; gap: 16px; margin-bottom: 6px; }
+.monogram {
+  flex: none; width: 52px; height: 52px; border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--accent) 60%, white 15%), var(--accent));
+  color: var(--ground); display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-weight: 600; font-size: 1.5rem; box-shadow: 0 2px 10px var(--shadow);
+}
+h1 { font-family: var(--font-display); font-weight: 500; margin: 0; font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.2rem); text-wrap: balance; }
+.tagline { color: var(--ink-dim); font-size: 0.96rem; max-width: 70ch; margin: 10px 0 20px; }
+.tagline b { color: var(--ink); }
+
+.controls {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 16px 18px; margin-bottom: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+}
+.controls input[type="text"] {
+  flex: 1 1 260px; min-width: 200px; background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font-size: 0.9rem;
+}
+.btn {
+  background: var(--surface-2); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 999px; padding: 9px 16px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.on { background: var(--you); color: var(--ground); border-color: var(--you); }
+.btn.primary { background: var(--accent); color: var(--ground); border-color: var(--accent); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="file"] { display: none; }
+
+.chordline {
+  display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 14px 18px; margin-bottom: 18px;
+}
+.chordline .now {
+  font-family: var(--font-display); font-size: 1.8rem; font-weight: 600; min-width: 3ch;
+}
+.chordline .conf { font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink-dim); }
+.history { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.hchip {
+  font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700; padding: 4px 9px;
+  border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-dim);
+}
+.hchip:last-child { background: var(--accent); color: var(--ground); border-color: var(--accent); }
+
+.quad { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 820px) { .quad { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; box-shadow: 0 2px 12px var(--shadow); }
+.panel h2 { font-family: var(--font-display); font-weight: 500; font-size: 1.1rem; margin: 0 0 12px; }
+.panel .hint { color: var(--ink-dim); font-size: 0.82rem; margin: 0 0 12px; }
+
+.video-frame { position: relative; width: 100%; padding-top: 56.25%; background: var(--surface-2); border-radius: 8px; overflow: hidden; }
+.video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--ink-dim); font-size: 0.86rem; text-align: center; padding: 20px; }
+
+.piano-stage { display: flex; justify-content: center; padding: 6px 0 2px; }
+.piano { position: relative; width: 364px; height: 190px; max-width: 100%; user-select: none; }
+.pkey {
+  position: absolute; border: 1px solid var(--line); border-radius: 0 0 8px 8px;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px;
+  font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink-dim);
+  transition: transform 70ms ease, box-shadow 90ms ease, background 90ms ease;
+}
+.pkey.white { top: 0; width: 52px; height: 190px; background: var(--ground); z-index: 1; box-shadow: 0 3px 0 var(--line); }
+.pkey.black { top: 0; width: 32px; height: 118px; background: #17110D; color: #EDE3D3; z-index: 2; border-color: #17110D; box-shadow: 0 3px 0 rgba(0,0,0,0.5); }
+.pkey.active { background: hsl(var(--hue) var(--wheel-s) var(--wheel-l)) !important; color: var(--ground) !important; font-weight: 700; transform: translateY(4px); box-shadow: 0 0 14px hsl(var(--hue) var(--wheel-s) var(--wheel-l) / 0.7) !important; }
+
+.fretboard { overflow-x: auto; padding: 4px 0 6px; }
+.fbgrid { display: grid; grid-template-columns: 46px repeat(13, 32px); row-gap: 4px; min-width: 480px; }
+.fbcell { height: 26px; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 0.66rem; color: var(--ink-dim); border-bottom: 1px solid var(--line); }
+.fbcell.strhead { justify-content: flex-start; color: var(--ink); font-weight: 700; }
+.fbcell.fretlabel { color: var(--ink-dim); font-size: 0.6rem; border-bottom: none; }
+.fbcell.note-cell { position: relative; background: var(--ground); border-radius: 5px; margin: 1px; transition: transform 90ms ease, box-shadow 90ms ease, background 90ms ease; }
+.fbcell.note-cell.nut { border-right: 2px solid var(--line); }
+.fbcell.note-cell.active { background: hsl(var(--hue) var(--wheel-s) var(--wheel-l)) !important; color: var(--ground) !important; font-weight: 700; transform: scale(1.08); box-shadow: 0 0 12px hsl(var(--hue) var(--wheel-s) var(--wheel-l) / 0.8) !important; }
+
+textarea.notes { width: 100%; min-height: 220px; resize: vertical; background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; line-height: 1.6; }
+
+footer { margin-top: 20px; font-size: 0.78rem; color: var(--ink-dim); border-top: 1px solid var(--line); padding-top: 14px; max-width: 90ch; }
+footer code { font-family: var(--font-mono); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Standalone media controls and mobile sizing */
+.controls { align-items:center; }
+.controls input[type="text"] { min-width:0; }
+.controls label.btn { display:inline-flex; align-items:center; }
+.btn[disabled] { opacity:.55; cursor:not-allowed; }
+.media-status { flex:1 1 100%; font-size:.86rem; color:var(--ink-dim); margin:0; overflow-wrap:anywhere; }
+.audio-player { flex:1 1 100%; width:100%; height:44px; }
+[hidden] { display:none !important; }
+.video-frame video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#101010; }
+.video-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:12px; }
+.video-tools a { color:var(--accent); font-weight:600; font-size:.85rem; }
+.piano { width:364px; max-width:100%; }
+.pkey.white { width:14.285714%; }
+.pkey.black { width:8.791209%; }
+.quad > * { min-width:0; }
+.chordline .history { margin-left:0; }
+.signal { height:7px; width:80px; background:var(--surface-2); border-radius:99px; overflow:hidden; }
+.signal-fill { height:100%; background:var(--you); width:0%; transition:width 120ms; }
+.note-sub { font-size:.85rem; color:var(--ink-dim); }
+@media(max-width:480px) {
+  .wrap { padding:18px 12px 35px; }
+  .panel { padding:14px; }
+  .controls { padding:12px; gap:9px; }
+  .controls input[type="text"] { flex:1 1 100%; width:100%; }
+  .piano, .pkey.white { height:160px; }
+  .pkey.black { height:100px; }
+  .pkey { font-size:.63rem; }
+}
+
+.sensitivity { display:inline-flex; gap:8px; align-items:center; font-size:.81rem; color:var(--ink-dim); flex-wrap:wrap; }
+.sensitivity select { background:var(--surface-2); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; max-width:100%; }
+.live-notes { flex:1 1 100%; min-height:1.4em; }
+.signal { width:88px; }
+.pkey.active { transform:translateY(calc(2px + 4px * var(--activity, 0.5))); box-shadow:0 0 calc(5px + 18px * var(--activity, 0.5)) hsl(var(--hue) var(--wheel-s) var(--wheel-l) / .8) !important; }
+.fbcell.note-cell.active { transform:scale(calc(1.03 + .12 * var(--activity, 0.5))); box-shadow:0 0 calc(4px + 14px * var(--activity, 0.5)) hsl(var(--hue) var(--wheel-s) var(--wheel-l) / .8) !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div class="monogram">P</div>
+    <h1>Song Analyzer</h1>
+  </header>
+  <div class="tagline">Listen to music from your microphone, or play an audio or video file from your device. Follow the detected notes and chords on the numbered piano and guitar in real time.</div>
+
+  <div class="controls" aria-label="Music source">
+    <button class="btn primary" id="btn-mic" type="button">🎙 Listen via microphone</button>
+    <button class="btn" id="btn-audio" type="button">🎵 Open audio file</button>
+    <input type="file" id="audio-file" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus" />
+    <button class="btn" id="btn-video-file" type="button">🎬 Open video file</button>
+    <input type="file" id="video-file" accept="video/*,.mp4,.webm,.mov,.mkv,.m4v" />
+    <button class="btn" id="btn-stop" type="button">Stop listening</button>
+    <button class="btn" id="btn-test" type="button" title="Test the analyzer with a silent, known G7 chord signal">Test analyzer</button>
+    <label class="sensitivity" for="mic-sensitivity">Mic sensitivity
+      <select id="mic-sensitivity" aria-label="Microphone sensitivity">
+        <option value="normal" selected>Normal</option>
+        <option value="high">High (quiet music)</option>
+        <option value="low">Low (noisy room)</option>
+      </select>
+    </label>
+    <audio class="audio-player" id="audio-player" controls preload="metadata" hidden></audio>
+    <div class="media-status"><b id="source-state">Source: none</b> · <span id="engine-state">Audio engine idle</span></div>
+    <p id="media-status" class="media-status" role="status">Choose an audio or video file, or enable your microphone.</p>
+  </div>
+
+  <div class="chordline">
+    <span class="now" id="now-chord">–</span>
+    <span class="conf" id="conf-label">Ready</span>
+    <span class="signal" role="meter" aria-label="Input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="signal"><span class="signal-fill" id="signal-fill" style="display:block"></span></span>
+    <span class="note-sub" id="input-level">— dBFS</span>
+    <span class="note-sub live-notes"><b>Live notes:</b> <span id="pitch-list">—</span></span>
+    <div class="history" id="history"></div>
+  </div>
+
+  <div class="quad">
+    <section class="panel" aria-label="Video">
+      <h2>Video</h2>
+      <div class="controls" style="padding:0;background:none;border:0;margin-bottom:12px">
+        <input type="text" id="video-url" placeholder="YouTube link or video ID" value="https://music.youtube.com/watch?v=0Xl3cnri2rY" aria-label="YouTube video link" />
+        <button class="btn" id="btn-load-video" type="button">Load video</button>
+      </div>
+      <div class="video-frame" id="video-frame">
+        <div class="video-empty" id="video-empty">Open a video file from your device, or paste a YouTube reference link above.</div>
+        <video id="video-player" controls playsinline preload="metadata" hidden></video>
+      </div>
+      <div class="video-tools">
+        <a id="youtube-external" target="_blank" rel="noopener noreferrer" hidden>Open on YouTube ↗</a>
+        <button id="btn-clear-video" class="btn" type="button" hidden>Close video</button>
+      </div>
+      <p class="hint" id="video-hint" style="margin-top:10px;margin-bottom:0;">Local videos play and analyze their audio directly. YouTube is a reference player only and does not supply audio to this analyzer. Loading a reference will not turn off a microphone that is already listening.</p>
+    </section>
+
+    <section class="panel" aria-label="Lyrics and notes">
+      <h2>Lyrics &amp; notes</h2>
+      <div class="hint">Paste your own notes or reference text here. Nothing is uploaded.</div>
+      <textarea class="notes" id="notes" placeholder="Your own notes, chord chart, or lyrics reference..."></textarea>
+    </section>
+
+    <section class="panel" aria-label="Piano">
+      <h2>Piano</h2>
+      <div class="piano-stage"><div class="piano" id="piano"></div></div>
+    </section>
+
+    <section class="panel" aria-label="Guitar">
+      <h2>Guitar</h2>
+      <div class="fretboard"><div class="fbgrid" id="fretboard"></div></div>
+    </section>
+  </div>
+
+  <footer>
+    Runs entirely in your browser; no installation or server is required for local audio and video (subject to browser support). The microphone requires browser permission and may require HTTPS or localhost on some devices. Live keys and frets display the measured FFT pitch classes immediately; chord names are smoothed separately and matched against major, minor, and seventh-chord templates. It is an estimate, not a definitive transcription; complex mixes and inversions can be ambiguous.
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ── Shared alphabet (same as experience/music_class/) ────────────────
+  const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  const NOTE_VALS  = ["1","1.5","2","2.5","3","4","4.5","5","5.5","6","6.5","7"];
+  const TONIC_HZ = 261.63; // C4
+
+  // ── Piano DOM (ported from experience/music_class/) ──────────────────
+  const WHITE = [0, 2, 4, 5, 7, 9, 11];
+  const BLACK = [1, 3, 6, 8, 10];
+  const WHITE_X = { 0: 0, 2: 52, 4: 104, 5: 156, 7: 208, 9: 260, 11: 312 };
+  const BLACK_X = { 1: 36, 3: 88, 6: 192, 8: 244, 10: 296 };
+  const pianoKeyEls = {};
+  function buildPiano() {
+    const el = document.getElementById("piano");
+    WHITE.forEach((pc) => {
+      const k = document.createElement("div");
+      k.className = "pkey white"; k.style.left = (WHITE_X[pc] / 364 * 100) + "%";
+      k.style.setProperty("--hue", pc * 30);
+      k.textContent = NOTE_VALS[pc]; k.title = NOTE_NAMES[pc];
+      el.appendChild(k);
+      (pianoKeyEls[pc] = pianoKeyEls[pc] || []).push(k);
+    });
+    BLACK.forEach((pc) => {
+      const k = document.createElement("div");
+      k.className = "pkey black"; k.style.left = (BLACK_X[pc] / 364 * 100) + "%";
+      k.style.setProperty("--hue", pc * 30);
+      k.textContent = NOTE_VALS[pc]; k.title = NOTE_NAMES[pc];
+      el.appendChild(k);
+      (pianoKeyEls[pc] = pianoKeyEls[pc] || []).push(k);
+    });
+  }
+
+  // ── Guitar DOM (ported from experience/music_class/) ──────────────────
+  const STRINGS = [
+    { name: "e", pc: 4 }, { name: "B", pc: 11 }, { name: "G", pc: 7 },
+    { name: "D", pc: 2 }, { name: "A", pc: 9 }, { name: "E", pc: 4 },
+  ];
+  const fretEls = {};
+  function buildFretboard() {
+    const grid = document.getElementById("fretboard");
+    grid.appendChild(document.createElement("div")).className = "fbcell fretlabel";
+    for (let f = 0; f <= 12; f++) {
+      const h = document.createElement("div");
+      h.className = "fbcell fretlabel"; h.textContent = f === 0 ? "open" : f;
+      grid.appendChild(h);
+    }
+    STRINGS.forEach((s) => {
+      const label = document.createElement("div");
+      label.className = "fbcell strhead"; label.textContent = s.name;
+      grid.appendChild(label);
+      for (let f = 0; f <= 12; f++) {
+        const pc = (s.pc + f) % 12;
+        const cell = document.createElement("div");
+        cell.className = "fbcell note-cell" + (f === 0 ? " nut" : "");
+        cell.style.setProperty("--hue", pc * 30);
+        cell.textContent = NOTE_VALS[pc]; cell.title = NOTE_NAMES[pc];
+        grid.appendChild(cell);
+        (fretEls[pc] = fretEls[pc] || []).push(cell);
+      }
+    });
+  }
+
+  // Streamed note strengths drive the visual instruments directly. A note need
+  // not survive the chord-name debounce before its keys/frets move.
+  const liveLevels = new Float32Array(12);
+  function drawLive(chroma, clear=false){
+    const peak = chroma ? Math.max(...chroma) : 0;
+    const targets = chroma && peak>0
+      ? chroma.map(value=>value/peak>=.25 ? value/peak : 0)
+      : Array(12).fill(0);
+    // Release quickly, but keep keys briefly lit between FFT frames.
+    for(let pc=0;pc<12;pc++){
+      const target=targets[pc];
+      liveLevels[pc]=clear?0:Math.max(target,liveLevels[pc]*.47);
+      const on=liveLevels[pc]>=.16;
+      for(const el of [...(pianoKeyEls[pc]||[]),...(fretEls[pc]||[])]){
+        el.classList.toggle("active",on);
+        el.style.setProperty("--activity",liveLevels[pc].toFixed(2));
+      }
+    }
+    const live=Array.from(liveLevels).map((v,pc)=>({v,pc})).filter(x=>x.v>=.16)
+      .sort((a,b)=>b.v-a.v).map(x=>NOTE_NAMES[x.pc]);
+    $("pitch-list").textContent=live.length?live.join(" · "):"—";
+  }
+
+  // ── Chord recognition ────────────────────────────────────────────────
+  const TYPES = [
+    ["", [0,4,7]], ["m", [0,3,7]],
+    ["7", [0,4,7,10]], ["m7", [0,3,7,10]], ["maj7", [0,4,7,11]],
+    ["dim", [0,3,6]], ["aug", [0,4,8]], ["sus2", [0,2,7]], ["sus4", [0,5,7]]
+  ];
+  const TEMPLATES = [];
+  for (let root=0; root<12; root++) {
+    for (const [suffix, intervals] of TYPES) {
+      const pcs=intervals.map(iv=>(iv+root)%12);
+      TEMPLATES.push({label:NOTE_NAMES[root]+suffix, pcs, root});
+    }
+  }
+  const SILENCE = {kind:"silence",label:"–",pcs:[],sim:0};
+  function chromaFromSpectrum(data, binHz, floorDb=-105) {
+    const chroma = Array(12).fill(0);
+    const bass = Array(12).fill(0);
+    let maxDb=-Infinity;
+    const begin=Math.max(2,Math.ceil(65/binHz));
+    const end=Math.min(data.length-2,Math.floor(3500/binHz));
+    // Reject featureless background noise rather than confusing it with music.
+    const noiseSamples=[];
+    for(let i=begin;i<=end;i++){
+      maxDb=Math.max(maxDb,data[i]);
+      if(i%8===0 && Number.isFinite(data[i]))noiseSamples.push(data[i]);
+    }
+    noiseSamples.sort((a,b)=>a-b);
+    const noiseFloor=noiseSamples.length?noiseSamples[Math.floor(noiseSamples.length/2)]:-160;
+    if(maxDb<floorDb || maxDb<noiseFloor+8) return {chroma,bass};
+    for(let i=begin;i<=end;i++){
+      const mid=data[i], left=data[i-1], right=data[i+1];
+      if(mid < maxDb-35 || mid <= left || mid < right || !Number.isFinite(mid)) continue;
+      const denom=left - 2*mid + right;
+      const delta=Number.isFinite(denom) && Math.abs(denom)>1e-6 ?
+        Math.max(-0.5,Math.min(0.5,0.5*(left-right)/denom)) : 0;
+      const hz=(i+delta)*binHz;
+      const midi=69+12*Math.log2(hz/440);
+      const nearest=Math.round(midi);
+      if(Math.abs(midi-nearest)>0.48)continue;
+      const pc=(nearest%12+12)%12;
+      const magnitude=Math.pow(10,(mid-maxDb)/20);
+      const weight=magnitude / Math.sqrt(Math.max(1,hz/230));
+      chroma[pc]+=weight;
+      if(hz<350)bass[pc]+=weight;
+    }
+    const normalize=a=>{const sum=a.reduce((x,y)=>x+y,0); return sum>0?a.map(x=>x/sum):a;};
+    return {chroma:normalize(chroma),bass:normalize(bass)};
+  }
+  function classifyMoment({chroma,bass}){
+    const ranked=chroma.map((v,pc)=>({v,pc})).sort((a,b)=>b.v-a.v);
+    if(ranked[0].v===0)return SILENCE;
+    const peak=ranked[0].v;
+    const strong=ranked.filter(r=>r.v>=peak*0.26);
+    if(strong.length===1 || (strong.length===2 && ranked[1].v<peak*.38)){
+      const pc=ranked[0].pc;
+      return {kind:"note",label:NOTE_VALS[pc]+" ("+NOTE_NAMES[pc]+")",pcs:[pc],sim:peak};
+    }
+    let best=null;
+    const norm=Math.hypot(...chroma);
+    for(const t of TEMPLATES){
+      const vals=t.pcs.map(pc=>chroma[pc]);
+      const min=Math.min(...vals);
+      // Do not invent a third or seventh when it is absent.
+      if(min<peak*(t.pcs.length===4?.20:.24))continue;
+      const coverage=vals.reduce((a,b)=>a+b,0);
+      const cosine=coverage/(norm*Math.sqrt(t.pcs.length));
+      const rootBonus=(bass[t.root]||0)*.075;
+      const score=cosine*.75+coverage*.25+rootBonus-(t.pcs.length===4?.025:0);
+      if(!best||score>best.score)best={...t,score,sim:cosine,coverage};
+    }
+    if(!best || best.sim<.69 || best.coverage<.57){
+      const pcs=strong.slice(0,6).map(r=>r.pc);
+      return {kind:"notes",label:"Notes",pcs,sim:peak};
+    }
+    return {kind:"chord",label:best.label,pcs:best.pcs,sim:best.sim};
+  }
+
+  const $=id=>document.getElementById(id);
+  let pendingLabel=null,pendingCount=0,displayedLabel=null;
+  const historyEl=$("history");
+  function showResult(r, record=true){
+    $("now-chord").textContent=r.label;
+    $("conf-label").textContent=r.kind==="note"?"single note":r.kind==="notes"?"multiple pitches":r.kind==="chord"?"template match "+Math.round(r.sim*100)+"%":"";
+    // The chord label and history are debounced; live instrument animation is not.
+    if(!record || r.kind==="silence" || r.kind==="notes")return;
+    const chip=document.createElement("span");
+    chip.className="hchip";chip.textContent=r.label;
+    if(r.kind==="note")chip.style.fontStyle="italic";
+    historyEl.appendChild(chip);
+    while(historyEl.children.length>12)historyEl.removeChild(historyEl.firstChild);
+  }
+  function acceptIfStable(r){
+    const key=r.kind+":"+r.label+":"+r.pcs.slice().sort((a,b)=>a-b).join(",");
+    if(key===pendingLabel)pendingCount++;else{pendingLabel=key;pendingCount=1;}
+    if(pendingCount<3||key===displayedLabel)return;
+    displayedLabel=key;showResult(r);
+  }
+  function resetDisplay(){
+    pendingLabel=null;pendingCount=0;displayedLabel=null;
+    showResult(SILENCE,false); drawLive(null,true); setLevel(0,-Infinity);
+  }
+  function setLevel(n,db){
+    const value=Math.round(Math.max(0,Math.min(100,n)));
+    $("signal-fill").style.width=value+"%";
+    $("signal").setAttribute("aria-valuenow",value);
+    $("input-level").textContent=Number.isFinite(db)?Math.round(db)+" dBFS":"— dBFS";
+  }
+
+  // ── Source lifecycle. The microphone is never sent to the speakers. ───
+  const audio=$("audio-player"), video=$("video-player");
+  let ctx=null,analyser=null,silentSink=null,timer=null,active=null,micStream=null,micNode=null;
+  let audioURL=null,videoURL=null,embed=null,generation=0;
+  let testOscillators=[],testGain=null,testTimeout=null,micPending=false;
+  function refreshSource(){
+    const labels={mic:"microphone",audio:"local audio file",video:"local video file",test:"silent G7 test"};
+    $("source-state").textContent="Source: "+(labels[active]||(micPending?"microphone permission…":"none"));
+    $("engine-state").textContent=ctx?"Audio engine "+ctx.state:"Audio engine idle";
+    $("btn-test").textContent=active==="test"?"Stop test":"Test analyzer";
+  }
+  const mediaNodes=new Map();
+  const status=(message)=>{$("media-status").textContent=message;};
+  function updateMic(on){
+    $("btn-mic").classList.toggle("on",on);
+    $("btn-mic").textContent=on?"🎙 Microphone on — stop":"🎙 Listen via microphone";
+    $("btn-mic").setAttribute("aria-pressed",String(on));
+  }
+  function ensureAudio(){
+    if(!ctx){
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)throw new Error("Web Audio is not supported by this browser.");
+      ctx=new AC();
+      analyser=ctx.createAnalyser();
+      analyser.fftSize=16384;
+      analyser.smoothingTimeConstant=.15;
+      // Explicitly pull the graph on mobile browsers, with exactly zero monitor
+      // gain. The microphone must never be audible through the speakers.
+      silentSink=ctx.createGain();
+      silentSink.gain.value=0;
+      analyser.connect(silentSink);
+      silentSink.connect(ctx.destination);
+      ctx.addEventListener("statechange",refreshSource);
+    }
+    refreshSource();
+    return ctx.state!=="running"?ctx.resume():Promise.resolve();
+  }
+  function mediaNode(el){
+    if(!mediaNodes.has(el)){
+      // Playback is routed independently; only the selected source is analyzed.
+      const node=ctx.createMediaElementSource(el);
+      node.connect(ctx.destination);
+      mediaNodes.set(el,node);
+    }
+    return mediaNodes.get(el);
+  }
+  function stopLoop(){
+    clearInterval(timer);timer=null;
+    resetDisplay();
+  }
+  function detachAnalysis(){
+    for(const n of mediaNodes.values()){try{n.disconnect(analyser);}catch{}}
+    if(micNode){try{micNode.disconnect();}catch{} micNode=null;}
+    if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}
+    for(const osc of testOscillators){try{osc.stop();osc.disconnect();}catch{}}
+    testOscillators=[];
+    if(testGain){try{testGain.disconnect()}catch{} testGain=null;}
+    if(testTimeout!==null){clearTimeout(testTimeout);testTimeout=null;}
+    micPending=false;
+    updateMic(false);
+    stopLoop();
+    active=null;
+    refreshSource();
+  }
+  function cancelActive({pause=true}={}){
+    generation++;detachAnalysis();
+    if(pause){audio.pause();video.pause();}
+  }
+  const SENSITIVITY={
+    low:{rmsDb:-62,peakDb:-94},
+    normal:{rmsDb:-75,peakDb:-108},
+    high:{rmsDb:-86,peakDb:-120}
+  };
+  function startLoop(){
+    clearInterval(timer);
+    const freq=new Float32Array(analyser.frequencyBinCount);
+    const time=new Float32Array(analyser.fftSize);
+    const binHz=ctx.sampleRate/analyser.fftSize;
+    let quietFrames=0, noPitchFrames=0, lastHint="";
+    function micHint(message){
+      if(active==="mic"&&message!==lastHint){status(message);lastHint=message;}
+    }
+    function tick(){
+      refreshSource();
+      if(ctx.state!=="running"){
+        drawLive(null,true);setLevel(0,-Infinity);
+        micHint("Microphone is connected but browser audio is paused. Stop listening and tap Listen again.");
+        return;
+      }
+      analyser.getFloatTimeDomainData(time);
+      let total=0;
+      for(let i=0;i<time.length;i++)total+=time[i]*time[i];
+      const rms=Math.sqrt(total/time.length);
+      const db=20*Math.log10(Math.max(rms,1e-10));
+      setLevel((db+90)*100/85,db);
+      const settings=active==="mic"?(SENSITIVITY[$("mic-sensitivity").value]||SENSITIVITY.normal):SENSITIVITY.normal;
+      if(db<settings.rmsDb){
+        quietFrames++;noPitchFrames=0;
+        drawLive(null);acceptIfStable(SILENCE);
+        if(quietFrames>=18){
+          const tr=micStream&&micStream.getAudioTracks()[0];
+          if(tr&&tr.muted)micHint("The microphone track is muted by your device/browser. Return to this tab and stop/restart listening.");
+          else if(db<=-150)micHint("Microphone connected but receiving zero samples. Check OS/browser microphone permission, keep this tab visible, or try Test analyzer.");
+          else micHint("Microphone on, but input is very quiet. Hum or play a nearby instrument; select High sensitivity if needed.");
+        }
+        return;
+      }
+      quietFrames=0;
+      analyser.getFloatFrequencyData(freq);
+      const spectrum=chromaFromSpectrum(freq,binHz,settings.peakDb);
+      // Update every FFT frame, independent of the slower text/history filter.
+      drawLive(spectrum.chroma);
+      const result=classifyMoment(spectrum);
+      acceptIfStable(result);
+      if(result.kind==="silence"){
+        noPitchFrames++;
+        if(noPitchFrames>=12)micHint("Microphone hears sound, but no clear musical pitch yet. Try a sustained note or move nearer the music.");
+      }else{
+        noPitchFrames=0;
+        micHint("Listening live — keys and frets show the pitches picked up by the microphone.");
+      }
+    }
+    timer=setInterval(tick,65);
+    tick();
+  }
+  async function startMic(){
+    if(active==="mic"){cancelActive();status("Microphone stopped.");return;}
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      status("Microphone access is unavailable here. Download the HTML and open it in Chrome, not an in-app preview. Some devices require HTTPS or localhost. Test analyzer and local media can still work.");
+      return;
+    }
+    cancelActive();
+    const token=generation;
+    $("btn-mic").disabled=true;
+    micPending=true;refreshSource();
+    status("Waiting for microphone permission…");
+    try{
+      await ensureAudio();
+      if(token!==generation)return;
+      let stream;
+      try{
+        stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+      }catch(e){
+        // Some older devices do not accept the optional audio constraints.
+        if(e.name!=="OverconstrainedError"&&e.name!=="TypeError")throw e;
+        stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+      }
+      if(token!==generation){stream.getTracks().forEach(t=>t.stop());return;}
+      micStream=stream;
+      micNode=ctx.createMediaStreamSource(stream);
+      micNode.connect(analyser);
+      // A permission prompt can suspend the context on mobile.
+      if(ctx.state!=="running")await ctx.resume();
+      if(token!==generation){stream.getTracks().forEach(t=>t.stop());return;}
+      active="mic"; micPending=false;updateMic(true);refreshSource();
+      status("Listening through your microphone. Play or sing music near it.");
+      startLoop();
+      for(const track of stream.getAudioTracks())track.addEventListener("ended",()=>{
+        if(active==="mic"){cancelActive();status("Microphone disconnected.");}
+      });
+    }catch(e){
+      if(token===generation){
+        detachAnalysis();
+        status("Microphone could not start: "+(e.name==="NotAllowedError"?"permission denied. Allow microphone access in browser settings.":e.message||e.name));
+      }
+    }finally{$("btn-mic").disabled=false;micPending=false;refreshSource();}
+  }
+
+  // A silent, isolated G7 calibration chord exercises the actual Web Audio
+  // FFT, chroma detection and both animated instruments. It is not a recording.
+  async function startTest(){
+    if(active==="test"){cancelActive();status("Analyzer test stopped.");return;}
+    cancelActive();
+    const token=generation;
+    status("Starting silent G7 calibration…");
+    try{
+      await ensureAudio();
+      if(token!==generation)return;
+      testGain=ctx.createGain();
+      testGain.gain.value=.12;
+      testGain.connect(analyser);
+      for(const midi of [55,59,62,65]){
+        const osc=ctx.createOscillator();
+        osc.type="sine";
+        osc.frequency.value=440*Math.pow(2,(midi-69)/12);
+        osc.connect(testGain);
+        osc.start();
+        testOscillators.push(osc);
+      }
+      active="test";refreshSource();
+      status("Silent calibration: expected G7 (G, B, D, F). The keyboard and guitar should light up; no audio is played.");
+      startLoop();
+      testTimeout=setTimeout(()=>{
+        if(token!==generation||active!=="test")return;
+        const passed=$("now-chord").textContent==="G7";
+        cancelActive();
+        status(passed?"Analyzer test passed: G7 was detected and the instruments were activated. Now try your microphone.":"Calibration did not detect the expected G7. Check whether the browser allows Web Audio, then retry.");
+      },4500);
+    }catch(e){if(token===generation){detachAnalysis();status("Analyzer test could not run: "+e.message);}}
+  }
+  async function startMediaAnalysis(el,kind){
+    // A new play event supersedes any microphone or other media source.
+    const other=el===audio?video:audio;
+    generation++;const token=generation;
+    detachAnalysis();
+    other.pause();
+    try{
+      await ensureAudio();
+      if(token!==generation || el.paused)return;
+      const node=mediaNode(el);node.connect(analyser);
+      active=kind;refreshSource();startLoop();
+      status("Playing and analyzing "+(el.dataset.filename||kind)+".");
+    }catch(e){if(token===generation)status("Audio analysis could not start: "+e.message);}
+  }
+  for(const [el,kind] of [[audio,"audio"],[video,"video"]]){
+    el.addEventListener("play",()=>startMediaAnalysis(el,kind));
+    el.addEventListener("pause",()=>{
+      if(active===kind){generation++;detachAnalysis();status("Paused — press Play to continue.");}
+    });
+    el.addEventListener("ended",()=>{
+      if(active===kind){generation++;detachAnalysis();}
+      status("Playback finished. Press Play to listen again.");
+    });
+    el.addEventListener("error",()=>{
+      if(!el.getAttribute("src"))return;
+      if(active===kind){generation++;detachAnalysis();}
+      status("This "+kind+" format could not be played. Try "+(kind==="audio"?"MP3 or WAV.":"MP4 (H.264/AAC) or WebM."));
+    });
+  }
+  $("btn-mic").addEventListener("click",startMic);
+  $("btn-test").addEventListener("click",startTest);
+  $("btn-stop").addEventListener("click",()=>{cancelActive();status("Stopped. Select a source or press Play to resume.");});
+  $("btn-audio").addEventListener("click",()=>$("audio-file").click());
+  $("btn-video-file").addEventListener("click",()=>$("video-file").click());
+
+  function removeEmbed(){
+    if(embed){embed.remove();embed=null;}
+    $("youtube-external").hidden=true;
+    $("youtube-external").removeAttribute("href");
+  }
+  function closeVideo(){
+    if(active==="video")cancelActive();
+    video.pause();
+    video.removeAttribute("src");video.load();video.hidden=true;
+    if(videoURL){URL.revokeObjectURL(videoURL);videoURL=null;}
+    removeEmbed();
+    $("video-empty").hidden=false;
+    $("btn-clear-video").hidden=true;
+    $("video-hint").textContent="Local videos play and analyze their audio directly. YouTube is a reference player only and does not supply audio to this analyzer.";
+  }
+  $("btn-clear-video").addEventListener("click",closeVideo);
+
+  async function loadFile(el,file,kind){
+    if(!file)return;
+    cancelActive();
+    historyEl.replaceChildren();
+    if(kind==="video"){
+      closeVideo();videoURL=URL.createObjectURL(file);
+      el.src=videoURL;
+      $("video-empty").hidden=true;
+      $("btn-clear-video").hidden=false;
+      $("video-hint").textContent="Analyzing the sound of this local video when it plays. The file stays on your device.";
+    }else{
+      if(audioURL)URL.revokeObjectURL(audioURL);
+      audioURL=URL.createObjectURL(file);el.src=audioURL;
+    }
+    el.dataset.filename=file.name;
+    el.hidden=false;
+    status("Loaded "+file.name+". Press Play if playback does not start automatically.");
+    const token=generation;
+    try{
+      // Create/resume the audio graph while the file-selection gesture is still fresh.
+      await ensureAudio();
+      if(token!==generation)return;
+      mediaNode(el);
+      await el.play();
+    }catch(e){
+      if(token!==generation)return;
+      if(e.name==="NotAllowedError")status("Loaded "+file.name+". Press Play to start analysis.");
+      else status("Could not start "+file.name+". Try a supported format or press Play.");
+    }
+  }
+  $("audio-file").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";loadFile(audio,f,"audio");});
+  $("video-file").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";loadFile(video,f,"video");});
+
+  // ── YouTube reference: only user-selected URLs, never extracted audio. ──
+  function extractYouTubeId(value){
+    const valid=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{11}$/.test(x);
+    if(valid(value))return value;
+    try{
+      const u=new URL(value.startsWith("http")?value:"https://"+value);
+      const host=u.hostname.toLowerCase().replace(/^www\./,"");
+      if(!["youtube.com","m.youtube.com","music.youtube.com","youtube-nocookie.com","youtu.be"].includes(host))return null;
+      const parts=u.pathname.split("/").filter(Boolean);
+      const id=host==="youtu.be"?parts[0]:u.searchParams.get("v")||(["embed","shorts","live","v"].includes(parts[0])?parts[1]:null);
+      return valid(id)?id:null;
+    }catch{return null;}
+  }
+  function loadReference(){
+    const id=extractYouTubeId($("video-url").value.trim());
+    if(!id){$("video-hint").textContent="Enter a valid YouTube watch, share, Shorts, or embed link, or an 11-character video ID.";return;}
+    // Choosing a reference is not a request to stop the live microphone.
+    // Local video is closed, but microphone, test and local audio sources survive.
+    closeVideo();
+    embed=document.createElement("iframe");
+    embed.title="YouTube reference video";
+    embed.src="https://www.youtube-nocookie.com/embed/"+id+"?rel=0&playsinline=1";
+    embed.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+    embed.allowFullscreen=true;
+    embed.referrerPolicy="strict-origin-when-cross-origin";
+    $("video-empty").hidden=true;
+    $("video-frame").appendChild(embed);
+    $("youtube-external").href="https://www.youtube.com/watch?v="+id;
+    $("youtube-external").hidden=false;
+    $("btn-clear-video").hidden=false;
+    $("video-hint").textContent="Reference only: YouTube's audio is not passed to this analyzer. If the embed reports an error, use Open on YouTube. To analyze directly, use an audio or video file you own.";
+    if(!active&&!micPending)status("YouTube reference selected. The analyzer still needs an input source: microphone for live sound, a local file, or Test analyzer.");
+    refreshSource();
+  }
+  $("btn-load-video").addEventListener("click",loadReference);
+  $("video-url").addEventListener("keydown",e=>{if(e.key==="Enter")loadReference();});
+  window.addEventListener("pagehide",()=>{cancelActive();if(audioURL)URL.revokeObjectURL(audioURL);if(videoURL)URL.revokeObjectURL(videoURL);});
+  buildPiano();buildFretboard();updateMic(false);refreshSource();
+})();
+</script>
+</body>
+</html>
