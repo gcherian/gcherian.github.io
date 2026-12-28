@@ -1,0 +1,452 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>A Hundred Doors · Music</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf6eb;color:#182b50;font:15px system-ui}main,header{width:min(1060px,94%);margin:auto}header,.row,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{padding:18px 0;border-bottom:1px solid #dbd2bc}strong,h1,h2{font-family:Georgia,serif}strong{font-size:23px}em{color:#a76414}button,a,select{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}button,select,header a{border:1px solid #cec8b8;background:#fffdf6;padding:9px 13px;border-radius:10px;text-decoration:none;font-weight:550;font-size:14px}button:hover,a:hover{border-color:#997035}button:disabled{opacity:.45;cursor:default}.push{margin-left:auto}.primary,[aria-pressed=true]{background:#19355d;color:white;border-color:transparent}nav{margin:21px 0 0}small,summary{font-size:12px;letter-spacing:1.2px;font-weight:bold;text-transform:uppercase}h1{font-size:clamp(32px,5vw,52px);margin:8px 0;font-weight:500}p{margin:6px 0 14px;line-height:1.5}#question{font:italic 20px Georgia;line-height:1.35}.night{background:#102343;color:white;border-radius:18px;padding:15px 19px;margin:16px 0}.night button,.night select{background:#213858;color:white;border-color:#49617d}.night .primary,.night [aria-pressed=true]{color:#122749;background:#ffcf75}#trace{width:100%;height:114px;display:block}#feedback{color:#ffe2a7;margin-top:7px;min-height:22px}.instruments{display:grid;grid-template-columns:1fr 1.18fr;gap:18px}.card{border:1px solid #ded5be;border-radius:14px;padding:13px;background:#fffdf8;min-width:0}h2{margin:0 0 10px;font-size:21px}.instrument{position:relative;height:179px;display:flex;isolation:isolate}.instrument button{padding:0;border-radius:0;position:relative;flex:1;min-width:0;font-size:12px}.key{display:flex;flex-direction:column-reverse;align-items:center;gap:9px;padding-bottom:9px!important;border-radius:0 0 6px 6px!important;background:white;box-shadow:inset 0 -5px #0001}.instrument .black{position:absolute;top:0;height:55%;width:6%;z-index:2;background:#142138;color:white;border:0;transform:translateX(-50%)}i{background:var(--c);display:inline-grid;place-items:center;color:var(--fg);font:600 13px system-ui;width:23px;height:23px;border-radius:50%;font-style:normal}#neck{display:grid;grid-template-columns:repeat(13,1fr);background:#43342f;border-radius:6px;overflow:hidden}#neck button{border:0;border-right:2px solid #aa998a;background:linear-gradient(transparent 46%,#c9b5a2 47% 52%,transparent 53%);color:white}#neck button:nth-child(13n+1){background:#192c47;border-right:3px solid ivory}#neck i{opacity:0}#neck button:hover i,#neck .lit i,#neck .hint i{opacity:1}.instrument button.lit,#neck button.lit{background:var(--c);color:var(--fg);box-shadow:inset 0 0 0 3px white}.hint{outline:2px dashed var(--c);outline-offset:-4px}#frets{display:grid;grid-template-columns:repeat(13,1fr);font-size:12px;text-align:center;margin-top:3px}.caption{font-size:13px;color:#52607a;margin:9px 0 0}.row{margin-top:10px}details{margin:17px 0 35px}summary{cursor:pointer;padding:9px 0}dialog{width:min(840px,98%);color:inherit;background:#faf6eb;border:0;border-radius:18px}dialog::backdrop{background:#07193299}.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:18px}.grid button{text-align:left;padding:9px}.grid b{display:block;color:#a0661e}.grid .primary b{color:#ffcf75}#legend{display:flex;gap:5px}#legend i{width:18px;height:18px;font-size:11px}
+@media(max-width:800px){.instruments{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}.night{padding:12px}header{gap:6px}header strong{width:100%}header .push{margin-left:0}button,select,header a{padding:8px;font-size:13px}.instrument#keys{height:145px}#neck{height:210px}#trace{height:95px}.card{padding:9px}nav small{width:100%}}
+#strip{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-color:#94764e #ede7d8;padding-bottom:6px}
+#keys{width:1596px}#keys button{touch-action:pan-x pan-y}#keys .black{width:28px}
+#strip:focus-visible{outline:2px solid #27649d}.tools{display:flex;gap:5px;align-items:center;margin-bottom:8px}.tools button{padding:6px 11px}
+#search{font:inherit;padding:10px;border:1px solid #c6bfae;border-radius:8px;width:100%;margin-bottom:14px}
+#score{margin:0 0 10px}#title{font-size:clamp(26px,4vw,46px)}.night select{max-width:155px}
+#collection{max-width:100%}#trace{height:auto;max-height:115px;min-height:70px}
+@media(max-width:550px){#trace{height:74px}.night .row{gap:6px}#speed{margin-left:0}.tools button{padding:7px}header a{font-size:12px}header strong{font-size:21px}}
+</style>
+<header><strong>A <em>Hundred</em> Doors · Music Studio</strong><a href="./index.html#s101">← Door 101</a><select id=collection aria-label="Collection"><option value="classic">100 classics</option><option value="original">100 originals</option></select><button class=push id=browse>Find a tune</button><button id=random>Surprise me</button><a href="analyzer.html">Song Analyzer ↗</a></header>
+<main><nav><small id=chapter></small><span class=push id=count></span><button id=prev aria-label="Previous door">←</button><button id=next aria-label="Next door">→</button></nav>
+<h1 id=title></h1><p class=caption id=score></p><p id=question></p>
+<section class=night><div class=row style="margin:0"><button id=listen class=primary>▶ Listen</button><select id=phrase aria-label="Practice phrase"></select><button id=preview>Play phrase</button><button id=echo>Your turn</button><button id=free>Free play</button><select class=push id=speed aria-label=Speed><option value=".55">Slow</option><option value=".78">Gentle</option><option value="1" selected>Normal</option><option value="1.25">Fast</option></select><button id=loop aria-pressed=false>↻ Loop</button><button id=stop>Stop</button></div>
+<svg id=trace viewBox="0 0 700 112" role=img aria-label="Melody contour"></svg>
+<div id=feedback role=status></div></section>
+<div class=instruments><section class=card><div class=tools><h2 style="margin:0 auto 0 0">Keyboard</h2><button id=lower aria-label="Scroll one octave left">− 8ve</button><button id=middle>Middle C</button><button id=higher aria-label="Scroll one octave right">+ 8ve</button></div><div id=strip tabindex=0 aria-label="Scrollable keyboard A0 to C8"><div class=instrument id=keys></div></div><p class=caption>Swipe to scroll · A S D F G H J K L and ; play C4 through E5. W E T Y U O P play black keys.</p></section>
+<section class=card><h2>Guitar</h2><div class=instrument id=neck></div><div id=frets></div><p class=caption>Standard tuning · thin E on top. Matching lights give alternate fingerings. Outside E2–E5, the guitar shows an octave equivalent.</p></section></div>
+<div class=row><button id=mic>Use mic</button><button id=hear>Replay my take</button><button id=clear>Clear take</button><button id=hint>Hint</button><div class=push id=legend></div></div>
+<p id=take class=caption></p>
+<details><summary>How to play &amp; listen</summary><p>Listen to a short study. Some sketches isolate a rhythm or a contour rather than the whole opening melody. Classics are simplified ear exercises based on themes, sometimes transposed, shortened or rhythmically adapted. Reference titles identify historical works, not exact transcriptions. Choose a phrase to isolate it. The dots show when each melody note begins. Higher dots sound higher. The soft backing stays off the instruments. Try naming the feeling yourself.</p><p>Choose Your turn. Hear the selected phrase once, then echo it in order. Take your time. Hint reveals the next position. Free play lets you invent an answer. Replay keeps up to 128 notes with your timing until you change doors or clear them.</p><p>Violet to red maps C D E F G A B to 1–7, repeating each octave. Black keys use intermediate colors. These are memory cues. The same colors can feel different at different speeds.</p><p>For a real instrument, use headphones and enable the mic on HTTPS or localhost. Play single notes with a brief silence between them. Echo accepts any octave. Audio stays on this device. For chords or files, open Song Analyzer. Completed doors are stored in this browser.</p></details></main>
+<dialog id=menu><h2><button style="float:right" id=closeMenu>Close</button>Choose a door</h2><input type=search id=search placeholder="Search by title, composer or number" aria-label="Search tunes"><div id=list></div></dialog>
+<script>
+const $=s=>document.getElementById(s)
+const originalChapters=[
+['Awakening',82,'Which sound feels like the first shaft of light? Try starting one step higher.'],
+['Footsteps',110,'Can you tap the gaps before you play the notes?'],
+['Longing',68,'Which note seems to be waiting for an answer? Hold it a little longer.'],
+['Play',132,'Where does the melody skip a step? Try walking through that gap.'],
+['Still water',62,'Listen to the space after the highest sound. How long would you leave it open?'],
+['Shadows',91,'Can you hear a small step that makes the room feel darker?'],
+['Turning',108,'Which sound keeps drawing the others back? Tap it each time it returns.'],
+['Distance',76,'Can you sing the farthest leap before it arrives?'],
+['Gathering speed',144,'Where does the pulse seem to hurry? Try it at half speed.'],
+['Homecoming',84,'When does the music feel settled? Invent a different last note.']]
+const originals=`First light|012420
+Unfolding|0012342
+Dew on glass|20243420
+East window|0245754
+Morning path|01234321
+Green shoots|02132435
+Skylark|045797
+Pale gold|4245120
+Daybreak|03454210
+Open sky|04789740
+Bare feet|00204420
+Pebbles|024224
+Side street|41214120
+Wooden bridge|03041425
+Heel and toe|22044255
+Hill road|01223445
+Two by two|40415162
+Lantern walk|54523420
+Crossing|0740742
+Last tram|43210210
+Unsent letter|578754
+Faded blue|98787565
+Distant bell|5253525
+Almost|567656
+Late train|875435
+Empty chair|53235215
+Winter sun|5857875
+After rain|56534235
+Far shore|975675
+Remembering|5423455
+Hopscotch|0204142
+Kite string|0474547
+Hide and seek|40402520
+Small wheels|23423412
+Paper frog|11722734
+Skipping stones|0427531
+Roundabout|45676542
+Fireflies|27284742
+Jack in the box|00700240
+Bright pockets|24135240
+Glass lake|0424
+Blue hour|25202
+Drifting|45754
+Ripple|0121010
+Moon pool|57525
+Lotus|024742
+Cloud mirror|7531357
+Deep well|40204
+Breathing|23432
+Floating|07974
+Narrow stair|232165
+Candle smoke|565465
+Ajar|676325
+Low tide|3210321
+Footfall|6552655
+Mist|9896765
+Night gate|5652325
+Storm glass|32365632
+Hollow tree|152615
+Midnight|76543565
+Spindle|42434454
+Carousel|02402435
+Orbit|57585975
+Slow spiral|021324354
+Pendulum|4146414
+Waterwheel|01231234
+Circles|54325432
+Clockwork|26252624
+Turning leaves|74757464
+One more turn|03040540
+Mountain call|07047
+Valley reply|742074
+Two islands|181525
+Across the bay|292754
+High wire|080974
+Long shadow|515825
+Horizon|037927
+Beacon|7172727
+Swallows|293847
+Beyond the hill|04729540
+Quick rain|012321234
+Running sand|432143210
+Swarm|545675654
+Fast river|024135246
+Updraft|014125236
+Sparks|727484959
+Racing clouds|987657654
+Wind chimes|425364752
+Breaking wave|123456543
+Flight|024579875
+Porch light|742120
+A familiar face|231240
+Orchard|5420120
+Old photograph|875245
+Warm hands|3342210
+The garden|024535420
+Evening train|76542120
+Window glow|42754320
+After the journey|97542010
+An open door|01247420`.split('\n').map(s=>s.split('|'))
+const classics=`Twinkle, Twinkle, Little Star|Mozart · K.265 theme, Torricella 1785|116|CCGGAAG2/FFEEDDC2/GGFFEED2/GGFFEED2/CCGGAAG2/FFEEDDC2
+Mary Had a Little Lamb|W252|118|EDCDEEE2/DDD2EGG2/EDCDEEEE/DDEDC3
+Frère Jacques|Weckerlin · Chansons et rondes enfantines, 1885|118|CDEC/CDEC/EFG2/EFG2/G.5A.5G.5F.5EC/G.5A.5G.5F.5EC/CG,C2/CG,C2
+London Bridge|W14|106|G1.5A.5GFEFG2/DEF2EFG2/G1.5A.5GFEFG2/D2G2EC3
+Row, Row, Row Your Boat|Franklin Square Song Collection, 1881|165|C3C3C2DE3/E2DE2FG6/c2c2c2G2G2G2/E2E2E2C2C2C2/G2FE2DC6
+Happy Birthday · Good Morning to All|Hill sisters · Song Stories for the Kindergarten, 1893|110|G,.75G,.25A,G,CD2/G,.75G,.25A,G,DC2/G,.75G,.25GECA,G,2/F.75F.25EC D C2
+Three Blind Mice|W239|116|EDC2EDC2/GFE2GFE2
+Hot Cross Buns|W233|105|EDC2EDC2/C.5C.5C.5C.5D.5D.5D.5D.5/EDC2
+The Farmer in the Dell|W10|128|G,C C C C2/CDE E E E2/E G G A G E C/D C C C C2
+Jingle Bells|W111|135|EEE2EEE2/EGC1.5D.5E4/FFFFFEEE/EDDE D2G2
+Here We Go Round the Mulberry Bush|W9|128|G,C C C E G G2/E E E2G G G2
+Yankee Doodle|W237|143|CCDE CEDG,/CCDE C2B,2/CCDE CEDG,/B,G,A,B,C2C2
+Au clair de la lune|Weckerlin · Chansons et rondes enfantines, 1885|110|CCCD E2D2/CE DD C4
+Sur le pont d’Avignon|Weckerlin · Chansons et rondes enfantines, 1885|124|CCCD EE2/DEFD EC/CCCD EE2/DEFD C2
+Jolly Good Fellow · Malbrough|Beethoven · Wellington’s Victory, Op.91, Steiner 1816, French march|127|G, E E E D E F2/E E D D D C D E2
+Auld Lang Syne|Thomson · Select Collection of Original Scottish Airs, 1799|108|G,C1.5C.5CE D1.5C.5DE/C1.5C.5EG A3
+Grandfather’s Clock|W28|105|G,CG FEF G A/G C C DC B, C2
+Home, Sweet Home|W24|88|G,C1.5D.5E2 DC D2/G,C1.5D.5E2 D2C2
+Brahms’ Lullaby|Brahms · Op.49 No.4, Simrock 1868|90|E.5E.5G1.5E.5E/G2E.5G.5cB A/G2D.5E.5FED2
+Rock-a-bye Baby|Effie Crockett · Rock-a-bye Baby, 1880s sheet music|96|E1.5G.5ec B1.5G.5E/G1.5A.5GF E1.5D.5C
+Silent Night|Gruber · Stille Nacht, 1854 autograph|88|G1.5A.5GE3/G1.5A.5GE3/d2dBc3/c2cGE3
+Joy to the World|Mason · Antioch, The Modern Psalmist 1839|114|c2B1.5A.5G2F2/ E1.5D.5C3/G1.5A.5A2B2c3
+O Christmas Tree|W194|104|G,C1.5C.5C2/DD1.5D.5E2E2/ED EF B,2D2C3
+Hark! The Herald Angels Sing|W195|119|G,CCD EEDG/GGGA GFED
+O Come, All Ye Faithful|Wade · Cantus Diversi, 1751|106|CC2G,CA,2G,2/EDEFG2D2/CB,CA,B,2G,2
+The First Noel|S · The First Nowell|100|E.5D.5C1.5D.5EF/G2ABc2B/A2GG2A/BcBA G3
+God Rest Ye Merry, Gentlemen|S · God Rest You Merry, Gentlemen|122|A, A,E E D C B, A,/G, A,B,C D E3
+Good King Wenceslas|Neale and Helmore · Carols for Christmas-tide, 1853|127|CCC DG,G,C2/CD EFE2D2
+What Child Is This? · Greensleeves|S · What Child Is This?|124|A,C2D E1.5F.5E/D2B,G,1.5A,.5B,/C2A,A,1.5^G,.5A,/B,2^G,E,3
+Angels We Have Heard on High|Nouveau recueil de cantiques, Les anges dans nos campagnes, 1842|105|EEE G G1.5F.5E2/EG EDC2C2
+Amazing Grace|Walker · Southern Harmony, New Britain, 1835|87|G,C2E.5C.5E2D/C2A,G,2/G,C2E.5C.5E2D/G3
+Holy, Holy, Holy|W92|89|C2CE2E G2G2/A1.5A.5G2 E2G2
+What a Friend We Have in Jesus|W86|92|G1.5G.5AG EC C2/F1.5F.5EF DG G2
+Abide with Me|Monk · Eventide, Hymns Ancient and Modern 1861|83|E2ED C2G2/A G F E D4
+Nearer, My God, to Thee|Mason · Bethany, The Sabbath Hymn and Tune Book 1859|88|E2D C C2A,2/A,2G,2C4
+Jesus Loves Me|Bradbury · The Golden Sower, 1862|108|GEED EC C2/AGA G EE D2
+Onward, Christian Soldiers|W98|113|GGEG c2B2/AGFE D4
+Old Hundredth|Genevan Psalter, Psalm 134, 1551|95|C2CB,A,G,2C2/D2E2E2DC2
+America · God Save the King|W211|108|CCD B,1.5C.5D/EED C1.5B,.5C/DCE DG2
+The Star-Spangled Banner|W212|102|G.75E.25C E G c2/e1.5d.5c E^FG2
+Oh! Susanna|Foster · Peters 1848|128|CD EGG A G E/CDE E D C D2
+Camptown Races|Foster · Benteen 1850|138|GG E G A G E2/ED2ED2
+Beautiful Dreamer|Foster · W. A. Pond 1864|104|C1.5D.5E C1.5D.5E/G2GE2G A3
+Old Folks at Home|W40|94|EDC EDC2/G E C DC D3
+My Old Kentucky Home|W36|109|G,C1.5D.5EGE D C/D1.5E.5FEDC2
+The Blue Bells of Scotland|W224|108|Gc2BAG E2/G C2DE D3
+Santa Lucia|W219|89|G1.5G.5G c2c/B1.5A.5G A2F
+La Marseillaise|Rouget de Lisle · Chant de guerre pour l’armée du Rhin, 1792|116|G,.5G,.5G, C2CD2D/G2E1.5C.5C D B,2
+Deutschlandlied · Emperor Quartet|Haydn · Op.76 No.3, Artaria 1799, II|108|C1.5D.5E DFE D2/G A G F E D E2
+The Blue Danube|J. Strauss II · Op.314, Spina 1867, waltz 1|145|C E G G2 E E2/C E G G2 F F2
+Ode to Joy|Beethoven · Symphony 9, Schott 1826, IV|119|EEFG GFED/CCDE E1.5D.5D2/EEFG GFED/CCDE D1.5C.5C2
+Für Elise|Beethoven · WoO 59, Nohl 1867|145|e^de^deBdcA3/C E A B3/E^G B c3
+Symphony No. 5|Beethoven · Op.67, Breitkopf 1809, I|161|GGG_E5/FFF D6
+Moonlight Sonata|Beethoven · Op.27 No.2, Cappi 1802, I|148|E,A,CE,A,CE,A,CE,A,C/E,A,CE,A,CE,A,CE,A,C
+Pathétique · Adagio|Beethoven · Op.13, Eder 1799, II|82|E1.5D.5E1.5G.5/F1.5E.5D2
+Turkish March|Beethoven · Op.113 No.4, Steiner 1823|156|E.5F.5^F.5G.5A2/G.5F.5E.5D.5C2
+Eine kleine Nachtmusik|Mozart · K.525, André 1827, I|138|G2D.5G1.5D.5G1.5/DG B d2
+Rondo alla Turca|Mozart · K.331, Artaria 1784, III|174|BA^GAc2/dcBce2/fedc Bcde
+Symphony No. 40|Mozart · K.550, Breitkopf collected works 19th century, I|154|_ed2_ed2_ed2_B2/_ed2_ed2_ed2_B2
+Piano Sonata in C|Mozart · K.545, Bureau des Arts 1805, I|120|C2EG B1.5c.5d2/ c2eg
+Prelude in C|J. S. Bach · BWV 846, Peters 19th century, WTC I|173|CEGceGce/CEGceGce/CDAdfAdf/CDAdfAdf
+Minuet in G|Petzold · Anna Magdalena Bach notebook, 1725, BWV Anh.114|104|dG.5A.5B.5c.5/dGG/ec.5d.5e.5^f.5/g2G
+Jesu, Joy of Man’s Desiring|J. S. Bach · BWV 147, Bach-Gesellschaft 1884, chorale ritornello|166|GABddcBcd/G^F G A D ^F A c B
+Toccata in D minor|J. S. Bach · BWV 565, Peters 1833|119|A.5G.5A4/G.5F.5E.5D.5^C2D4
+Cello Suite No. 1|J. S. Bach · BWV 1007, Janet et Cotelle 1824, prelude|159|G, D B A B D B D/G, D B A B D B D
+Invention No. 1|J. S. Bach · BWV 772, Bach-Gesellschaft 19th century|156|CDEF DEC/G2c2B2c2
+Canon in D|Pachelbel · Canon and Gigue, Beckmann 1919, violin I|90|^F2E2D2^C2/B,2A,2B,2^C2
+Spring · The Four Seasons|Vivaldi · Op.8 No.1, Le Cène 1725, I|128|E^G^G^G ^F.5E.5B2/B A.5^G.5^F^G E2
+Winter · The Four Seasons|Vivaldi · Op.8 No.4, Le Cène 1725, II|104|G2G.5A.5G.5F.5/E2E.5F.5E.5D.5
+Hornpipe · Water Music|Handel · HWV 349, Händel-Gesellschaft 1886|128|D2^F A d2/d.5e.5d.5^c.5d2A2
+Wedding March|Mendelssohn · Op.61 No.9, Breitkopf 1840s|129|GGGC3/GGGC3
+Bridal Chorus|Wagner · Lohengrin, Breitkopf 1850s, act III|105|G,2C1.5C.5C3/G,2D1.5B,.5C3/G,2C1.5F.5F2E1.5C.5/D2C1.5B,.5C3
+Can-Can · Infernal Galop|Offenbach · Orphée aux enfers, Heugel 1858|168|C2G2G2A.5G.5/F.5E.5D.5C.5D.5E.5F.5D.5/E2C2C2A.5G.5
+Habanera · Carmen|Bizet · Carmen, Choudens 1875, act I|121|d2^ccB2_BA/^G2G^FF2E_E
+Toreador Song|Bizet · Carmen, Choudens 1875, act II refrain|117|C2DE C2A,2/C2DE C2A,2
+William Tell Overture|Rossini · Guillaume Tell, Troupenas 1829, finale|142|G,.5G,.5G,G,.5G,.5G,/G,.5G,.5CDE/G,.5G,.5G,G,.5G,.5G,/G,.5G,.5CED
+La donna è mobile|Verdi · Rigoletto, Ricordi 1851, act III|132|GG.5G.5A G F2/FF.5F.5G F E2
+O mio babbino caro|Puccini · Gianni Schicchi, Ricordi 1918|79|G E G c2/B A G2
+Ode to the Evening Star|Wagner · Tannhäuser, 1845 Dresden score, act III|84|G, C2E G2/G A G E D2
+Barcarolle|Offenbach · Les Contes d’Hoffmann, Choudens 1881, Venice act|94|E1.5^D.5E G2E/D1.5^C.5D F2D
+In the Hall of the Mountain King|Grieg · Peer Gynt Suite No.1, Peters 1888, IV|152|A,B,CD E C E2/^D B,^D2D_B,D2/A,B,CD E C E2/A G E C E G A2
+Morning Mood|Grieg · Peer Gynt Suite No.1, Peters 1888, I|99|GE DC DE/GE D.5E.5G.5A.5GE
+Swan Lake · Scene|Tchaikovsky · Op.20, Jurgenson 19th century, No.10|103|E2A B c d e2/d.5c.5B c A3
+Dance of the Sugar Plum Fairy|Tchaikovsky · Op.71a, Jurgenson 1892, celesta|126|eB d c A B ^G A/E C E A B2
+Dance of the Little Swans|Tchaikovsky · Swan Lake Op.20, Jurgenson 19th century, No.13 IV|145|^F^F^F^F G ^F E ^F/G G G G A G ^F G
+Waltz of the Flowers|Tchaikovsky · Op.71a, Jurgenson 1892, finale|132|D ^F A d2^c/B2A G2^F
+The Happy Farmer|Schumann · Album for the Young Op.68, Schuberth 1848, No.10|111|C F.5A.5c.5A.5F/A.5F.5C.5F.5A2
+Wild Rider|Schumann · Op.68, Schuberth 1848, No.8|164|A,CE AEC/A,CE AEC
+Träumerei|Schumann · Kinderszenen Op.15, Breitkopf 1839, No.7|78|C F3A.5c.5/f3e.5d.5c2
+Largo · New World Symphony|Dvořák · Op.95, Simrock 1894, II|82|E1.5G.5G2 E1.5D.5C2/D1.5E.5G1.5E.5D4
+The Entertainer|Scott Joplin · John Stark 1902, first strain|151|D^DE c2E c2/E c4/cd^de c d e2
+Maple Leaf Rag|Scott Joplin · John Stark 1899, opening figure|152|_A,C_E_A c_E_Ac/_A,C_E_A c_E_Ac
+Gymnopédie No. 1|Satie · La Musique des familles 1888|89|^F A G ^F ^C B,/^C D A,3
+Clair de lune|Debussy · Suite bergamasque, Fromont 1905, III|78|E3D.5C.5/ D2E2D C2
+Nocturne in E-flat|Chopin · Op.9 No.2, Kistner 1832|86|_B,G3F.5G.5/F3_E3
+Funeral March|Chopin · Sonata Op.35, Troupenas 1840, III|84|A,2A,1.5A,.5A,2A,2/C1.5B,.5B,1.5A,.5A,4
+Minute Waltz|Chopin · Op.64 No.1, Brandus 1847|176|GAG^F GAG^F/GAG^F GAG^F
+The Trout|Schubert · Die Forelle D.550, Diabelli 1820s|122|G, C E G G A G/F E D C D2
+Ave Maria|Schubert · D.839, Artaria 1826|74|C3B,.5C.5E2/D3C2
+Also sprach Zarathustra · Sunrise|R. Strauss · Op.30, Aibl 1896, introduction|75|C3G3c4/e.5_e4`.split('\n').map(line=>line.split('|'))
+const classicGroups=['First songs','Playground & home','Carols','Gathering voices','Songs & dances','Beethoven & Mozart','Baroque patterns','Stage & ceremony','Ballet & stories','Piano & orchestra'].map(title=>[title])
+let classic=!location.hash.startsWith('#original-'),themes,chapters,section=0
+function collection(){
+ themes=classic?classics:originals;chapters=classic?classicGroups:originalChapters
+ $('collection').value=classic?'classic':'original'
+ done=[]
+ try{done=JSON.parse(localStorage.getItem(classic?'doors.classics.1':'musicDoors')||'[]')}catch{}
+}
+function readScore(score){
+ return score.split('/').map(s=>{
+  let t=0
+  return [...s.matchAll(/([_^]?)([A-Ga-g])(,?)([0-9.]*)/g)].map(([_,acc,l,low,len])=>{
+    let m=60+'C D EF G A B'.indexOf(l.toUpperCase())+(l===l.toLowerCase()?12:0)-(low?12:0)+(acc==='^'?1:acc==='_'?-1:0)
+    const d=Number(len||1),e={t,m,d};t+=d;return e
+  })
+ })
+}
+function selectPart(){
+ halt();section=+$('phrase').value;draw(parts[section]);center(parts[section].reduce((a,b)=>a+b.m,0)/parts[section].length|0)
+ const notes=parts[section].map(e=>e.m)
+ const jump=Math.max(...notes.slice(1).map((m,i)=>Math.abs(m-notes[i])))
+ if(classic)$('question').textContent=notes.every(m=>m===notes[0])?'Can you keep the pulse when the pitch stays still?':jump>=5?'Where is the biggest leap? Sing the landing note before it arrives.':notes.some((m,i)=>m===notes[i-1])?'Which sound repeats? Tap the rhythm before you play.':'Trace the tune in the air. Where does it change direction?'
+ say('Try phrase '+(section+1)+' · '+notes.length+' notes. Listen first, then choose Your turn.')
+}
+const scale=[60,62,64,65,67,69,71,72,74,76],names='C C♯ D D♯ E F F♯ G G♯ A A♯ B'.split(' '),colors='9036d4 7349d1 503ac9 3468c8 1985e1 1ca365 88b840 ffd146 ffb631 ff8b34 f56337 e94451'.split(' ').map(c=>'#'+c)
+const note=m=>names[m%12]+(Math.floor(m/12)-1),degree=m=>[1,'1♯',2,'2♯',3,4,'4♯',5,'5♯',6,'6♯',7][m%12]
+let id,parts,beat,ctx,bus,run=0,mode='idle',pos=0,take=[],loop=false,stream,done=[]
+collection()
+function key(parent,m,label,cls=''){
+ const b=document.createElement('button');b.className=cls;b.dataset.m=m;b.style.setProperty('--c',colors[m%12]);b.style.setProperty('--fg',m%12<5||m%12===11?'white':'#14223c')
+ b.setAttribute('aria-label',note(m)+' '+label);b.innerHTML=label+'<i>'+degree(m)+'</i>'
+ b.onclick=()=>input(m);$(parent).append(b);return b
+}
+let whites=0
+for(let m=21;m<=108;m++){
+ const black=names[m%12].includes('♯')
+ const hint='ASDFGHJKL;'[scale.indexOf(m)]||'WETYUOP'[[61,63,66,68,70,73,75].indexOf(m)]||''
+ const k=key('keys',m,hint,'key'+(black?' black':''))
+ if(black)k.style.left=(whites*1596/52)+'px'
+ else{whites++;if(m%12===0)k.insertAdjacentHTML('beforeend','<span>'+note(m)+'</span>')}
+}
+function center(m,force=true){
+ const el=$('keys').querySelector('[data-m="'+m+'"]'),box=$('strip')
+ if(!el)return
+ const x=el.offsetLeft+ (el.classList.contains('black')?0:el.offsetWidth/2)
+ if(force||x<box.scrollLeft+16||x>box.scrollLeft+box.clientWidth-16)box.scrollLeft=x-box.clientWidth/2
+}
+$('lower').onclick=()=>$('strip').scrollLeft-=1596*7/52
+$('higher').onclick=()=>$('strip').scrollLeft+=1596*7/52
+$('middle').onclick=()=>center(60)
+for(let open of [64,59,55,50,45,40])for(let f=0;f<=12;f++)key('neck',open+f,f?'':names[open%12]).setAttribute('aria-label',note(open)+' string, fret '+f+', '+note(open+f))
+$('frets').innerHTML=Array.from({length:13},(_,n)=>'<span>'+n+'</span>').join('')
+scale.slice(0,7).forEach(m=>$('legend').innerHTML+='<i style="background:'+colors[m%12]+';color:'+(m%12<5||m%12===11?'white':'black')+'">'+names[m%12]+'</i>')
+function light(m,cls='lit'){
+ document.querySelectorAll('.lit,.hint').forEach(b=>b.classList.remove('lit','hint'))
+ if(m==null)return
+ center(m,false)
+ const g=m<40||m>76?60+m%12:m
+ document.querySelectorAll('#keys [data-m="'+m+'"],#neck [data-m="'+g+'"]').forEach(b=>b.classList.add(cls))
+}
+function compose(n){
+ if(classic)return readScore(themes[n][3])
+ const a=Array.from(themes[n][1],Number),home=a[0],end=a.at(-1),j=n%10
+ const rhythms=[[1,1,2,1,1,2],[1.5,.5,1,1],[2,1,1,2],[.5,.5,1,1,1],[2,1,2,1],[1,.5,.5,2],[1,1,1.5,.5],[2,1,1,1],[.5,.5,.5,.5,1],[1,2,1,1,1]]
+ const r=rhythms[j],answer=a.map(x=>x>6?x-2:x+2),change=[a.slice().reverse(),a.map(x=>9-x),a.slice(1).concat(home),a.map((x,i)=>i%2?home:x)][j%4]
+ answer[answer.length-1]=(home+4)%7
+ return [a,answer,change,a.slice(0,-1).concat(end,home)].map((arr,k)=>{
+ let t=0;return arr.map((v,i)=>{const d=i===arr.length-1?2.5:r[(i+(k===2?1:0))%r.length],obj={m:scale[v],t,d};t+=d;return obj})})
+}
+function draw(a,idx=-1,hide=false){
+ let total=a.length?a.at(-1).t+a.at(-1).d:1
+ let low=Math.min(60,...a.map(e=>e.m)),high=Math.max(72,...a.map(e=>e.m))
+ let pts=a.map(({m,t},i)=>[24+650*(.6*t/total+.4*i/a.length),92-(m-low)*72/(high-low)])
+ $('trace').innerHTML='<polyline fill="none" stroke="#496383" stroke-width="2" points="'+(hide?'':pts.join(' '))+'"/>'+a.map(({m},i)=>{
+ let [x,y]=pts[i],blind=hide&&i>=idx
+ return '<g transform="translate('+x+' '+(blind?56:y)+')"><circle r="'+(idx===i&&!hide?19:14)+'" stroke="'+(idx===i?'white':'none')+'" stroke-width="3" fill="'+(blind?'#304969':colors[m%12])+'"/><text text-anchor="middle" y="5" fill="'+(blind||m%12<5||m%12===11?'white':'#14223c')+'" font-size="14" font-weight="bold">'+(blind?'?':degree(m))+'</text></g>'}).join('')
+}
+function sound(){
+ if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)()
+ ctx.resume();if(!bus){bus=ctx.createGain();bus.gain.value=.65;bus.connect(ctx.destination)}
+}
+function tone(m,t,d,vol=.27){
+ const g=ctx.createGain();g.connect(bus);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(vol*.32,t+d*.65);g.gain.exponentialRampToValueAtTime(.0001,t+d+.12)
+ for(const [mult,v] of [[1,1],[2,.21],[3,.075]]){let o=ctx.createOscillator(),h=ctx.createGain();o.frequency.value=440*2**((m-69)/12)*mult;h.gain.value=v;o.connect(h);h.connect(g);o.start(t);o.stop(t+d+.14)}
+}
+const say=s=>$('feedback').textContent=s
+function micOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('mic').textContent='Use mic'}
+function halt(){
+ run++;micOff();bus?.disconnect();bus=null;mode='idle';light();$('listen').textContent='▶ Listen';$('echo').ariaPressed='false';$('free').ariaPressed='false'
+}
+function showTake(){
+ $('take').textContent=take.length?'Your take · '+take.length+' notes · '+take.slice(-18).map(x=>note(x.m)).join('   '):'Play a note to start your own take.'
+ $('hear').disabled=!take.length
+}
+function openDoor(n){
+ halt();id=(n+100)%100;take=[];showTake();parts=compose(id)
+ let [label,bpm,q]=chapters[Math.floor(id/10)];beat=60/(classic?Number(themes[id][2]):bpm+id%10-5)
+ section=0
+ $('phrase').innerHTML=parts.map((a,k)=>'<option value="'+k+'">Phrase '+(k+1)+' / '+parts.length+'</option>').join('')
+ $('score').textContent=classic?'Practice sketch · '+themes[id][1].replace(/^W(\d+)/,'A. E. Wier · Songs the Children Love to Sing, 1916 · p. $1').replace(/^S ·/,'Stainer & Bramley · Christmas Carols New and Old, 19th century ·'):'Original instrumental study'
+ $('chapter').textContent='Movement '+(Math.floor(id/10)+1)+' · '+label+' / Door '+(id+1)
+ $('title').textContent=themes[id][0];$('question').textContent=q;selectPart()
+ $('count').textContent=done.length+' / 100 echoed';$('menu').close()
+ try{history.replaceState(null,'',(classic?'#':'#original-')+(id+1))}catch{}
+}
+function play(kind){
+ halt();sound();let token=run;strike++;mode=kind;let unit=beat/Number($('speed').value),start=ctx.currentTime+.07,events=[],time=0
+ const groups=kind==='song'?parts:['demo','phrase'].includes(kind)?[parts[section]]:[take.map(e=>({...e,t:(e.t-take[0].t)/1000,d:.38}))]
+ if(kind==='take')unit=1
+ if(kind==='song')$('listen').textContent='↺ Restart'
+ groups.forEach((a,k)=>{
+ let length=a.at(-1).t+a.at(-1).d
+ if(kind==='song'&&!classic){
+ const bass=a[0].m-24
+ tone(bass,start+time,unit*length,.115);tone(bass+7,start+time+unit*.45,unit*length*.75,.064)
+ }
+ for(let [i,e] of a.entries()){
+ let t=start+time+unit*e.t,d=unit*e.d*.85;tone(e.m,t,d);events.push({a,i,k,t,d,m:e.m})
+ }
+ time+=unit*(length+(classic?0:.45))
+ })
+ let last=-1
+ function tick(){
+ if(token!==run)return
+ let now=ctx.currentTime
+ while(last+1<events.length&&events[last+1].t<=now)last++
+ if(last>=0){
+ let e=events[last]
+ if(!e.shown){e.shown=true;light(e.m);if(kind!=='take')draw(e.a,e.i);else{let first=Math.floor(e.i/10)*10;draw(e.a.slice(first,first+10).map(({m},j)=>({m,t:j,d:1})),e.i-first)}
+ say((kind==='song'?'Phrase '+(e.k+1):kind==='demo'?'Remember these sounds':'Your take')+' · '+note(e.m)+' · '+(e.i+1)+' / '+e.a.length)}
+ if(!e.off&&now>e.t+e.d){light();e.off=true}
+ }
+ if(now<start+time)return requestAnimationFrame(tick)
+ if(['song','phrase'].includes(kind)&&loop)return play(kind)
+ halt();draw(parts[section])
+ if(kind==='demo'){mode='echo';pos=0;take=[];showTake();$('echo').ariaPressed='true';draw(parts[section],0,true);say('Your turn · Play the first sound. Use Hint if you need it.')}
+ else say('Try the phrase from memory, or make up your own reply.')
+ }
+ tick()
+}
+let strike=0
+function input(m,live=false){
+ if(!['idle','echo','free'].includes(mode))halt()
+ if(!live){if(stream)micOff();run++;sound();tone(m,ctx.currentTime,.57)}
+ if(mode==='idle'){mode='free';$('free').ariaPressed='true'}
+ take.push({m,t:performance.now()});if(take.length>128)take.shift();showTake()
+ 
+ light(m)
+ let s=++strike;setTimeout(()=>{if(s===strike&&['idle','free','echo'].includes(mode))light()},410)
+ if(mode!=='echo'){draw(take.slice(-10).map(({m},j)=>({m,t:j,d:1})),Math.min(9,take.length-1));say(note(m)+' · '+degree(m)+'   /   Free play');return}
+ let a=parts[section]
+ if(m%12!==a[pos].m%12){say('You played '+note(m)+'. Try that spot again, or use Hint.');return}
+ pos++;draw(a,pos,true)
+ if(pos===a.length){
+ if(!done.includes(id)){done.push(id);try{localStorage.setItem(classic?'doors.classics.1':'musicDoors',JSON.stringify(done))}catch{}}
+ $('count').textContent=done.length+' / 100 echoed';mode='idle';micOff();$('echo').ariaPressed='false';say('You echoed the phrase! Try changing its ending, or open the next door →')
+ }else say('Matched '+pos+' of '+a.length+' · What comes next?')
+}
+function pitch(buf,sr){
+ let energy=0;for(let x of buf)energy+=x*x
+ if(energy/buf.length<.00009)return null
+ let best=1,lag=0,limit=Math.floor(sr/75)
+ for(let l=Math.floor(sr/1100);l<=limit;l++){
+ let diff=0,power=0
+ for(let i=0;i<buf.length-limit;i+=2){let x=buf[i],y=buf[i+l];diff+=(x-y)**2;power+=x*x+y*y}
+ let v=diff/(power||1)
+ if(v<best){best=v;lag=l}else if(best<.12)break
+ }
+ return best<.12?Math.round(69+12*Math.log2(sr/lag/440)):null
+}
+$('mic').onclick=async()=>{
+ if(stream){micOff();say('Mic off');return}
+ if(mode!=='echo')halt();sound();let token=++run
+ try{
+ let media=await navigator.mediaDevices.getUserMedia({audio:true})
+ if(token!==run){media.getTracks().forEach(t=>t.stop());return}
+ stream=media;let node=ctx.createMediaStreamSource(media),an=ctx.createAnalyser();an.fftSize=4096;node.connect(an)
+ let buf=new Float32Array(an.fftSize),prev=null,num=0,held=null
+ $('mic').textContent='Mic off';say('Listening · Play one clear note at a time. Leave a gap to repeat a note.')
+ function read(){
+ if(stream!==media)return
+ an.getFloatTimeDomainData(buf);let m=pitch(buf,ctx.sampleRate)
+ num=m===prev?num+1:1;prev=m
+ if(num>=3&&m!==held){held=m;if(m!==null)input(m,true)}
+ setTimeout(read,32)
+ }read()
+ }catch{micOff();say('Mic unavailable. Check permission and HTTPS, or tap the instruments.')}
+}
+$('collection').onchange=()=>{classic=$('collection').value==='classic';collection();openDoor(0)}
+$('phrase').onchange=selectPart
+$('preview').onclick=()=>play('phrase')
+$('browse').onclick=()=>{ $('search').value='';renderList();$('menu').showModal();$('search').focus()}
+$('search').oninput=renderList
+function renderList(){
+ const q=$('search').value.toLowerCase().trim()
+ $('list').replaceChildren()
+ chapters.forEach(([name],i)=>{
+ let h=document.createElement('h2'),g=document.createElement('div');h.textContent=(i+1)+' · '+name;g.className='grid';$('list').append(h,g)
+ for(let n=i*10;n<i*10+10;n++){if(q&&String(n+1)!==q&&!(themes[n][0]+(classic?' '+themes[n][1]:'')).toLowerCase().includes(q))continue;let b=document.createElement('button');b.innerHTML='<b>'+(n+1)+(done.includes(n)?' ✓':'')+'</b>'+themes[n][0];if(n===id)b.className='primary';b.onclick=()=>openDoor(n);g.append(b)}
+  if(!g.children.length){h.remove();g.remove()}
+ });if(!$('list').children.length)$('list').textContent='No matches in this collection.'
+}
+$('closeMenu').onclick=()=>$('menu').close()
+$('listen').onclick=()=>play('song');$('echo').onclick=()=>play('demo');$('hear').onclick=()=>play('take')
+$('loop').onclick=()=>{$('loop').ariaPressed=String(loop=!loop)}
+$('stop').onclick=()=>{halt();draw(parts[section]);say('Stopped.')}
+$('free').onclick=()=>{halt();mode='free';$('free').ariaPressed='true';take=[];showTake();draw([]);say('Invent an answer. Replay it when you’re ready.')}
+$('clear').onclick=()=>{halt();take=[];showTake();draw(parts[section]);say('Take cleared.')}
+$('hint').onclick=()=>{if(mode!=='echo')halt();let m=parts[section][mode==='echo'?pos:0].m;strike++;light(m,'hint');say('Look for '+note(m)+' · '+degree(m)+' on either instrument.')}
+$('speed').onchange=()=>{if(['song','demo','phrase'].includes(mode))play(mode)}
+$('prev').onclick=()=>openDoor(id-1);$('next').onclick=()=>openDoor(id+1);$('random').onclick=()=>openDoor(id+1+Math.floor(Math.random()*99))
+window.onkeydown=e=>{if(e.metaKey||e.altKey||e.ctrlKey||e.repeat||$('menu').open||e.target.tagName==='SELECT')return;let i='asdfghjkl;'.indexOf(e.key.toLowerCase());if(i>=0)input(scale[i]);else{let j='wetyuop'.indexOf(e.key.toLowerCase());if(j>=0)input([61,63,66,68,70,73,75][j])}}
+window.onpagehide=halt
+openDoor(/^#(original-)?([1-9]\d?|100)$/.test(location.hash)?Number(location.hash.replace(/^#(original-)?/,''))-1:0)
+</script></html>
