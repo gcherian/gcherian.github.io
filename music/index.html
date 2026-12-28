@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Song Analyzer</title>
-<meta name="application-version" content="5-dark-when-off" />
+<meta name="application-version" content="6-timed-chord-chart" />
 <meta name="description" content="A standalone music analyzer for microphone, local audio and local video, with live numbered piano and guitar chord displays." />
 <style>
 :root {
@@ -168,13 +168,44 @@ footer code { font-family: var(--font-mono); }
 }
 .pkey[data-lit="1"] { transform:translateY(3px); }
 .fbcell.note-cell[data-lit="1"] { transform:scale(1.035); }
+/* Timed chord chart: stable beat cells, responsive bars, explicit current beat. */
+.chart-panel { grid-column:1/-1; }
+.chart-controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+.chart-controls input[type=number] { background:var(--surface-2); color:var(--ink); border:1px solid var(--line); border-radius:8px; font:inherit; padding:8px; width:83px; }
+.chart-controls .btn { padding:8px 12px; font-size:.79rem; }
+.follow-check { display:inline-flex; align-items:center; gap:5px; color:var(--ink-dim); font-size:.82rem; }
+.follow-check input { accent-color:var(--accent); }
+.chart-status { min-height:1.4em; overflow-wrap:anywhere; }
+.chart-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:12px 0; color:var(--ink-dim); font: .77rem var(--font-mono); }
+.chart-nav .btn { padding:6px 10px; font-size:.76rem; }
+.chart-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr)); gap:10px; }
+.chart-bar { background:var(--ground); border:1px solid var(--line); border-radius:10px; padding:8px; min-width:0; }
+.bar-title { display:flex; justify-content:space-between; color:var(--ink-dim); font: .72rem var(--font-mono); margin-bottom:8px; }
+.bar-beats { display:grid; grid-template-columns:repeat(var(--beats,4),minmax(0,1fr)); gap:4px; }
+.beat-cell { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:0; gap:3px; color:var(--ink); background:var(--surface-2); border:1px solid var(--line); border-radius:7px; padding:7px 2px; font:inherit; cursor:pointer; min-height:76px; }
+.beat-cell .beat-no,.beat-cell .beat-time { font: .62rem var(--font-mono); color:var(--ink-dim); }
+.beat-cell .beat-chord { font:700 clamp(.89rem,2vw,1.18rem) var(--font-mono); line-height:1.4; overflow-wrap:anywhere; }
+.beat-cell.detected { background:color-mix(in srgb,var(--you) 18%,var(--surface-2)); }
+.beat-cell.change { border-top:3px solid var(--you); }
+.beat-cell.current { outline:2px solid var(--accent); outline-offset:1px; background:color-mix(in srgb,var(--accent) 25%,var(--surface-2)); }
+.beat-cell:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.beat-cell.unseen .beat-chord,.beat-cell.unclear .beat-chord { color:var(--ink-dim); }
+.beat-cell:disabled { opacity:.66; cursor:default; }
+.chart-legend { margin:12px 0 0 !important; }
+@media(max-width:820px) {
+ .quad > [aria-label="Video"] {order:1}
+ .quad > [aria-label="Timed chord chart"] {order:2}
+ .quad > [aria-label="Piano"] {order:3}
+ .quad > [aria-label="Guitar"] {order:4}
+ .quad > [aria-label="Lyrics and notes"] {order:5}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="masthead">
     <div class="monogram">P</div>
-    <div><h1>Song Analyzer</h1><span class="version-label">v5 · Dark when off</span></div>
+    <div><h1>Song Analyzer</h1><span class="version-label">v6 · Timed chord chart</span></div>
   </header>
   <div class="tagline">Listen to music from your microphone, or play an audio or video file from your device. Follow the detected notes and chords on the numbered piano and guitar in real time.</div>
 
@@ -198,6 +229,9 @@ footer code { font-family: var(--font-mono); }
         <option value="chords" selected>Notes &amp; chords</option>
         <option value="single">Strongest note only</option>
       </select>
+    </label>
+    <label class="sensitivity">View
+      <select id="view-mode" aria-label="Analyzer view"><option value="live">Live instruments</option><option value="chart">Timed chord chart</option></select>
     </label>
     <audio class="audio-player" id="audio-player" controls preload="metadata" hidden></audio>
     <div class="media-status"><b id="source-state">Source: none</b> · <span id="engine-state">Audio engine idle</span></div>
@@ -237,6 +271,38 @@ footer code { font-family: var(--font-mono); }
       <textarea class="notes" id="notes" placeholder="Your own notes, chord chart, or lyrics reference..."></textarea>
     </section>
 
+    <section class="panel chart-panel" aria-label="Timed chord chart" id="chart-panel" hidden>
+      <div class="instrument-heading"><h2>Timed chord chart</h2><span class="pitch-count" id="chart-position">00:00.0 · —</span></div>
+      <p class="hint" id="chart-source">Open a local audio or video file to build a chart from its sound. YouTube is reference playback only.</p>
+      <div class="chart-controls">
+        <label class="sensitivity">Time signature
+          <select id="chart-meter" aria-label="Time signature"><option value="4">4/4</option><option value="3">3/4</option></select>
+        </label>
+        <label class="sensitivity">Tempo (BPM)
+          <input id="chart-bpm" aria-label="Tempo in beats per minute" type="number" min="30" max="240" step="0.1" value="120" inputmode="decimal">
+        </label>
+        <button class="btn" id="chart-tap" type="button">Tap tempo</button>
+        <label class="sensitivity">First beat (s)
+          <input id="chart-offset" aria-label="First beat in seconds" type="number" min="0" max="1800" step="0.01" value="0" inputmode="decimal">
+        </label>
+        <button class="btn" id="chart-set-start" type="button" disabled>Set from playhead</button>
+      </div>
+      <div class="chart-controls chart-actions">
+        <button class="btn primary" id="chart-scan" type="button" disabled>Analyze whole file</button>
+        <button class="btn" id="chart-clear" type="button" disabled>Clear chart</button>
+        <button class="btn" id="chart-export" type="button" disabled>Export CSV</button>
+        <label class="follow-check"><input type="checkbox" id="chart-follow" checked> Follow playback</label>
+      </div>
+      <p class="hint chart-status" id="chart-status" role="status">Chord estimates will appear beat by beat as a local file plays. Set BPM and first beat to align the bars.</p>
+      <div class="chart-nav">
+        <button class="btn" id="chart-prev" type="button" disabled aria-label="Previous bars">‹ Previous</button>
+        <span id="chart-range">No bars yet</span>
+        <button class="btn" id="chart-next" type="button" disabled aria-label="Next bars">Next ›</button>
+      </div>
+      <div class="chart-grid" id="chart-grid" aria-label="Beat-by-beat chord bars"></div>
+      <p class="hint chart-legend">Click a beat to seek to its timestamp. <b>·</b> not analyzed; <b>—</b> no clear chord. A gold outline marks the playback beat. Tempo and downbeat are adjustable; chord names are estimates.</p>
+    </section>
+
     <section class="panel" aria-label="Piano">
       <div class="instrument-heading"><h2>Piano</h2><span class="pitch-count" id="piano-count">0 of 12 notes lit</span></div>
       <div class="piano-stage"><div class="piano" id="piano"></div></div>
@@ -249,7 +315,7 @@ footer code { font-family: var(--font-mono); }
   </div>
 
   <footer>
-    Runs entirely in your browser; no installation or server is required for local audio and video (subject to browser support). The microphone requires browser permission and may require HTTPS or localhost on some devices. v5 · Inactive keys and frets are gray. Only detected pitches turn colorful (maximum four pitch classes). Chord labels are estimated from the measured pitches. It is an estimate, not a definitive transcription; complex mixes and inversions can be ambiguous.
+    Runs entirely in your browser; no installation or server is required for local audio and video (subject to browser support). The microphone requires browser permission and may require HTTPS or localhost on some devices. v6 · Timed chord chart supports 3/4 and 4/4 with adjustable tempo. Inactive keys and frets are gray. Only detected pitches turn colorful (maximum four pitch classes). Chord labels are estimated from the measured pitches. It is an estimate, not a definitive transcription; complex mixes and inversions can be ambiguous.
   </footer>
 </div>
 
@@ -480,6 +546,291 @@ footer code { font-family: var(--font-mono); }
   let ctx=null,analyser=null,silentSink=null,timer=null,active=null,micStream=null,micNode=null;
   let audioURL=null,videoURL=null,embed=null,generation=0;
   let testOscillators=[],testGain=null,testTimeout=null,micPending=false;
+  // ── Local media chord timeline ─────────────────────────────────────────
+  // Timestamped observations are stored independently of the user's beat grid.
+  // Changing BPM/downbeat/meter re-groups the same evidence, never invents chords.
+  const chart={el:null,file:null,frames:new Map(),beats:new Map(),page:0,
+    bpm:120,meter:4,offset:0,scanToken:0,scanning:false,complete:false,
+    structure:"",cells:[],lastPaint:0,seekUntil:0,lastMediaTime:-1,taps:[]};
+  const chartFiles=new Map(), CHART_HOP=.1, BARS_PER_PAGE=12;
+  const chartButton=$("chart-scan"), chartStatus=$("chart-status");
+  const stamp=(t)=>{
+    t=Math.max(0,Number.isFinite(t)?t:0);
+    const tenths=Math.round(t*10), mins=Math.floor(tenths/600), sec=Math.floor(tenths/10)%60;
+    return String(mins).padStart(2,"0")+":"+String(sec).padStart(2,"0")+"."+tenths%10;
+  };
+  function chartParams(){
+    const bpm=Number($("chart-bpm").value), offset=Number($("chart-offset").value);
+    chart.bpm=Math.max(30,Math.min(240,Number.isFinite(bpm)&&bpm>0?bpm:120));
+    chart.meter=$("chart-meter").value==="3"?3:4;
+    chart.offset=Math.max(0,Math.min(1800,Number.isFinite(offset)?offset:0));
+  }
+  const beatLen=()=>60/chart.bpm;
+  const beatAt=t=>Math.floor((t-chart.offset+1e-6)/beatLen());
+  const beatStart=i=>chart.offset+i*beatLen();
+  const duration=()=>chart.el&&Number.isFinite(chart.el.duration)?chart.el.duration:0;
+  const totalBeats=()=>Math.max(0,Math.ceil((duration()-chart.offset)/beatLen()-1e-9));
+  const totalBars=()=>Math.ceil(totalBeats()/chart.meter);
+  // One vote per 100 ms bucket; revisiting a section replaces rather than double-counts it.
+  function alterVote(i,label,delta){
+    if(i<0||i>=totalBeats())return;
+    let b=chart.beats.get(i);
+    if(!b){b={total:0,labels:new Map()};chart.beats.set(i,b);}
+    b.total+=delta;
+    if(label){
+      const next=(b.labels.get(label)||0)+delta;
+      if(next>0)b.labels.set(label,next);else b.labels.delete(label);
+    }
+    if(b.total<=0)chart.beats.delete(i);
+  }
+  function replaceFrame(frames,time,r){
+    if(!Number.isFinite(time)||time<0||time>=duration())return;
+    const k=Math.round(time/CHART_HOP);
+    const point={time:Math.min(duration()-.001,k*CHART_HOP),label:r.kind==="chord"?r.label:null};
+    if(frames===chart.frames){
+      const old=frames.get(k);
+      if(old)alterVote(beatAt(old.time),old.label,-1);
+      alterVote(beatAt(point.time),point.label,1);
+    }
+    frames.set(k,point);
+  }
+  function rebuildVotes(){
+    chart.beats.clear();
+    for(const point of chart.frames.values())alterVote(beatAt(point.time),point.label,1);
+    chart.structure="";
+  }
+  function beatResult(i){
+    const b=chart.beats.get(i);
+    if(!b||!b.total)return {label:"·",state:"unseen"};
+    const best=[...b.labels.entries()].sort((a,b)=>b[1]-a[1])[0];
+    // Don't force a chord from a single brief classification or a minority vote.
+    if(!best||best[1]<2||best[1]/b.total<.55)return {label:"—",state:"unclear"};
+    return {label:best[0],state:"detected"};
+  }
+  function showChartMode(on){
+    $("view-mode").value=on?"chart":"live";
+    $("chart-panel").hidden=!on;
+    if(on){chart.structure="";paintChart(true);}
+  }
+  function stopChartScan(){
+    chart.scanToken++;chart.scanning=false;
+    chartButton.textContent="Analyze whole file";
+  }
+  function selectChartSource(el,file){
+    stopChartScan();
+    chart.el=el;chart.file=file;chart.frames.clear();chart.beats.clear();
+    chart.page=0;chart.complete=false;chart.lastMediaTime=-1;chart.seekUntil=0;chart.structure="";
+    $("chart-follow").checked=true;
+    $("chart-source").textContent=file?"Source: "+file.name+" · Local file, no upload.":"Open a local audio or video file to build a chart from its sound. YouTube is reference playback only.";
+    chartStatus.textContent=file?"Play to build the chart progressively, or analyze the entire file. Choose the meter and BPM first.":"Chord estimates will appear beat by beat as a local file plays. Set BPM and first beat to align the bars.";
+    if(file)showChartMode(true);else paintChart(true);
+  }
+  function recordChart(r){
+    const el=active==="video"?video:active==="audio"?audio:null;
+    if(!el||chart.el!==el||el.paused||el.seeking||chart.complete||chart.scanning||!duration())return;
+    const t=el.currentTime;
+    if(performance.now()<chart.seekUntil)return;
+    // FFT describes a trailing window; associate it with its center.
+    const delay=analyser.fftSize/(2*ctx.sampleRate)*Math.max(0.25,el.playbackRate||1);
+    if(t<delay)return;
+    replaceFrame(chart.frames,t-delay,r);
+    chart.lastMediaTime=t;
+    paintChart();
+  }
+  function paintChart(force=false){
+    if($("chart-panel").hidden&&!force)return;
+    if(!force&&performance.now()-chart.lastPaint<130)return;
+    chart.lastPaint=performance.now();
+    const d=duration(), total=totalBeats(), bars=totalBars();
+    const t=chart.el?Math.min(d||Infinity,Math.max(0,chart.el.currentTime||0)):0;
+    const current=chart.el&&t<d?beatAt(t):-1;
+    const valid=current>=0&&current<total;
+    if($("chart-follow").checked&&valid)chart.page=Math.floor(current/(chart.meter*BARS_PER_PAGE));
+    const pages=Math.max(1,Math.ceil(bars/BARS_PER_PAGE));
+    chart.page=Math.min(pages-1,Math.max(0,chart.page));
+    const firstBar=chart.page*BARS_PER_PAGE,endBar=Math.min(bars,firstBar+BARS_PER_PAGE);
+    $("chart-position").textContent=stamp(t)+(valid?" · Bar "+(Math.floor(current/chart.meter)+1)+" · Beat "+(current%chart.meter+1):" · —");
+    $("chart-range").textContent=bars?"Bars "+(firstBar+1)+"–"+endBar+" of "+bars:"No bars yet";
+    $("chart-prev").disabled=chart.page===0;
+    $("chart-next").disabled=chart.page>=pages-1;
+    $("chart-set-start").disabled=!d;
+    chartButton.disabled=!chart.file||(!d&&!chart.scanning);
+    $("chart-clear").disabled=!chart.frames.size&&!chart.scanning;
+    $("chart-export").disabled=!chart.frames.size;
+    const structure=[firstBar,endBar,chart.meter,chart.bpm,chart.offset,total,!!chart.el].join("|");
+    if(chart.structure!==structure){
+      chart.structure=structure;
+      chart.cells=[];
+      const grid=$("chart-grid");grid.replaceChildren();
+      for(let b=firstBar;b<endBar;b++){
+        const bar=document.createElement("div");bar.className="chart-bar";
+        const title=document.createElement("div");title.className="bar-title";
+        const n=document.createElement("span");n.textContent="Bar "+(b+1);
+        const s=document.createElement("span");s.textContent=stamp(beatStart(b*chart.meter));
+        title.append(n,s);bar.appendChild(title);
+        const row=document.createElement("div");row.className="bar-beats";row.style.setProperty("--beats",chart.meter);
+        for(let q=0;q<chart.meter;q++){
+          const i=b*chart.meter+q, cell=document.createElement("button");cell.type="button";cell.className="beat-cell";
+          const num=document.createElement("span");num.className="beat-no";num.textContent="Beat "+(q+1);
+          const ch=document.createElement("span");ch.className="beat-chord";ch.textContent="·";
+          const time=document.createElement("span");time.className="beat-time";time.textContent=i<total?stamp(beatStart(i)):"—";
+          cell.append(num,ch,time);cell.disabled=i>=total;
+          cell.addEventListener("click",()=>{
+            if(chart.el&&i<total){chart.el.currentTime=Math.min(duration(),beatStart(i));paintChart(true);}
+          });
+          row.appendChild(cell);chart.cells.push({i,cell,ch});
+        }
+        bar.appendChild(row);grid.appendChild(bar);
+      }
+    }
+    for(const {i,cell,ch} of chart.cells){
+      if(i>=total)continue;
+      const r=beatResult(i), previous=i>0?beatResult(i-1):null;
+      const changed=r.state==="detected"&&(!previous||previous.label!==r.label);
+      const cls="beat-cell "+r.state+(changed?" change":"")+(valid&&i===current?" current":"");
+      if(cell.className!==cls)cell.className=cls;
+      if(ch.textContent!==r.label)ch.textContent=r.label;
+      const label="Bar "+(Math.floor(i/chart.meter)+1)+", beat "+(i%chart.meter+1)+", "+stamp(beatStart(i))+", "+(r.state==="detected"?r.label:r.state==="unseen"?"not analyzed":"no clear chord");
+      if(cell.getAttribute("aria-label")!==label)cell.setAttribute("aria-label",label);
+      if(valid&&i===current)cell.setAttribute("aria-current","true");else cell.removeAttribute("aria-current");
+    }
+  }
+  function updateChartGrid(){
+    chartParams();rebuildVotes();paintChart(true);
+  }
+  for(const id of ["chart-meter","chart-bpm","chart-offset"]){
+    $(id).addEventListener("change",()=>{
+      updateChartGrid();
+      $("chart-bpm").value=chart.bpm;$("chart-offset").value=chart.offset;
+    });
+  }
+  $("view-mode").addEventListener("change",()=>showChartMode($("view-mode").value==="chart"));
+  $("chart-follow").addEventListener("change",()=>paintChart(true));
+  $("chart-prev").addEventListener("click",()=>{$("chart-follow").checked=false;chart.page--;paintChart(true);});
+  $("chart-next").addEventListener("click",()=>{$("chart-follow").checked=false;chart.page++;paintChart(true);});
+  $("chart-set-start").addEventListener("click",()=>{
+    if(!chart.el)return;
+    $("chart-offset").value=Math.min(1800,chart.el.currentTime).toFixed(2);updateChartGrid();
+  });
+  $("chart-tap").addEventListener("click",()=>{
+    const now=performance.now(), last=chart.taps.at(-1);
+    if(last!==undefined&&(now-last>2000||now-last<200))chart.taps=[];
+    chart.taps.push(now);chart.taps=chart.taps.slice(-8);
+    if(chart.taps.length<3){chartStatus.textContent="Tap at least three steady beats ("+chart.taps.length+"/3).";return;}
+    const gaps=chart.taps.slice(1).map((x,i)=>x-chart.taps[i]).sort((a,b)=>a-b);
+    $("chart-bpm").value=(60000/gaps[Math.floor(gaps.length/2)]).toFixed(1);
+    updateChartGrid();$("chart-bpm").value=chart.bpm;
+    chartStatus.textContent="Tapped tempo: "+chart.bpm+" BPM. Set first beat to align the bars.";
+  });
+  $("chart-clear").addEventListener("click",()=>{
+    stopChartScan();chart.frames.clear();chart.beats.clear();chart.complete=false;
+    chartStatus.textContent="Chart cleared. Play the file to capture more chords.";
+    paintChart(true);
+  });
+  $("chart-export").addEventListener("click",()=>{
+    const rows=["bar,beat,start_seconds,end_seconds,chord,status"];
+    for(let i=0;i<totalBeats();i++){
+      const r=beatResult(i);
+      rows.push([(Math.floor(i/chart.meter)+1),i%chart.meter+1,beatStart(i).toFixed(3),Math.min(duration(),beatStart(i+1)).toFixed(3),r.state==="detected"?r.label:"",r.state].join(","));
+    }
+    const blob=new Blob([rows.join("\n")+"\n"],{type:"text/csv;charset=utf-8"}), url=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=url;a.download=(chart.file?.name||"chord-chart").replace(/\.[^.]+$/,"")+"-chords.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  // Optional whole-file preview. It uses the uploaded bytes and local FFTs.
+  // An equivalent Blackman-windowed spectrum is computed at each 100 ms center.
+  function makeOfflineFFT(size){
+    const bits=Math.log2(size),rev=new Uint32Array(size),win=new Float32Array(size);
+    for(let i=0;i<size;i++){
+      let x=i,y=0;for(let b=0;b<bits;b++){y=(y<<1)|(x&1);x>>=1;}rev[i]=y;
+      win[i]=.42-.5*Math.cos(2*Math.PI*i/size)+.08*Math.cos(4*Math.PI*i/size);
+    }
+    const real=new Float64Array(size),imag=new Float64Array(size),spec=new Float32Array(size/2);
+    const cos=new Float64Array(size/2),sin=new Float64Array(size/2);
+    for(let i=0;i<size/2;i++){cos[i]=Math.cos(-2*Math.PI*i/size);sin[i]=Math.sin(-2*Math.PI*i/size);}
+    return (samples,center)=>{
+      const start=center-size/2;let power=0;
+      for(let i=0;i<size;i++){
+        const sample=samples[start+i]||0;power+=sample*sample;
+        real[rev[i]]=sample*win[i];imag[rev[i]]=0;
+      }
+      if(10*Math.log10(Math.max(power/size,1e-20))<-65)return null;
+      for(let span=2;span<=size;span*=2){
+        const half=span/2,step=size/span;
+        for(let block=0;block<size;block+=span){
+          for(let j=0;j<half;j++){
+            const a=block+j,b=a+half,k=j*step;
+            const tr=cos[k]*real[b]-sin[k]*imag[b],ti=sin[k]*real[b]+cos[k]*imag[b];
+            real[b]=real[a]-tr;imag[b]=imag[a]-ti;real[a]+=tr;imag[a]+=ti;
+          }
+        }
+      }
+      for(let i=0;i<spec.length;i++)spec[i]=20*Math.log10(Math.max(1e-10,Math.hypot(real[i],imag[i])/size));
+      return spec;
+    };
+  }
+  async function analyzeWholeFile(){
+    if(chart.scanning){
+      stopChartScan();chartStatus.textContent="Whole-file analysis canceled. Existing chart retained.";
+      paintChart(true);return;
+    }
+    if(!chart.file||!duration())return;
+    if(chart.file.size>180*1024*1024||duration()>1800){
+      chartStatus.textContent="Whole-file analysis is limited to 180 MB and 30 minutes to protect device memory. Play the file to build the chart instead.";return;
+    }
+    const file=chart.file,token=++chart.scanToken;
+    chart.scanning=true;chartButton.textContent="Cancel analysis";chartStatus.textContent="Decoding the local audio track…";
+    try{
+      const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+      if(!Offline)throw new Error("Offline audio decoding is unavailable.");
+      const decoder=new Offline(1,1,11025);
+      const buffer=await decoder.decodeAudioData(await file.arrayBuffer());
+      if(token!==chart.scanToken)return;
+      const channels=buffer.numberOfChannels, rate=buffer.sampleRate;
+      const samples=buffer.getChannelData(0);
+      // Prefer the strongest real channel when stereo phase cancellation is possible.
+      let loudest=samples, maxPower=-1;
+      for(let c=0;c<channels;c++){
+        const data=buffer.getChannelData(c);let power=0;
+        for(let i=0;i<data.length;i+=Math.max(1,Math.floor(data.length/20000)))power+=data[i]*data[i];
+        if(power>maxPower){maxPower=power;loudest=data;}
+      }
+      // Match the ~0.35 second FFT window in the realtime analyzer.
+      const size=2**Math.round(Math.log2(rate*.35)), fft=makeOfflineFFT(size), results=new Map();
+      const length=Math.min(duration(),buffer.duration);
+      const n=Math.ceil(length/CHART_HOP);
+      for(let k=0;k<n;k++){
+        if(token!==chart.scanToken)return;
+        const time=k*CHART_HOP,spectrum=fft(loudest,Math.round(time*rate));
+        const r=spectrum?classifyMoment(chromaFromSpectrum(spectrum,rate/size,-102,15)):SILENCE;
+        replaceFrame(results,time,r);
+        if(k%35===0||k===n-1){
+          chartStatus.textContent="Analyzing local audio — "+Math.min(100,Math.round(100*(k+1)/n))+"%";
+          await new Promise(resolve=>setTimeout(resolve,0));
+        }
+      }
+      if(token!==chart.scanToken)return;
+      chart.frames=results;chart.complete=true;rebuildVotes();
+      chartStatus.textContent="Whole-file analysis complete. Change BPM or first beat to re-align the measured chords.";
+    }catch(e){
+      if(token!==chart.scanToken)return;
+      chartStatus.textContent="The browser could not decode this file for whole-file analysis. Play the local video/audio to build the chart in real time.";
+    }finally{
+      if(token===chart.scanToken){chart.scanning=false;chartButton.textContent="Analyze whole file";paintChart(true);}
+    }
+  }
+  chartButton.addEventListener("click",analyzeWholeFile);
+  for(const el of [audio,video]){
+    for(const type of ["loadedmetadata","durationchange","timeupdate","play","pause","ended","seeked"]){
+      el.addEventListener(type,()=>{
+        if(chart.el===el){
+          if(type==="loadedmetadata"||type==="durationchange")rebuildVotes();
+          if(type==="seeked")chart.seekUntil=performance.now()+380;
+          paintChart(type!=="timeupdate");
+        }
+      });
+    }
+  }
+
   function refreshSource(){
     const labels={mic:"microphone",audio:"local audio file",video:"local video file",test:"silent G7 test"};
     $("source-state").textContent="Source: "+(labels[active]||(micPending?"microphone permission…":"none"));
@@ -573,7 +924,7 @@ footer code { font-family: var(--font-mono); }
       const settings=active==="mic"?(SENSITIVITY[$("mic-sensitivity").value]||SENSITIVITY.normal):SENSITIVITY.normal;
       if(db<settings.rmsDb){
         quietFrames++;noPitchFrames=0;
-        drawLive(null);acceptIfStable(SILENCE);
+        drawLive(null);acceptIfStable(SILENCE);recordChart(SILENCE);
         if(quietFrames>=18){
           const tr=micStream&&micStream.getAudioTracks()[0];
           if(tr&&tr.muted)micHint("The microphone track is muted by your device/browser. Return to this tab and stop/restart listening.");
@@ -588,7 +939,7 @@ footer code { font-family: var(--font-mono); }
       const result=classifyMoment(spectrum);
       // The visualizer displays only the selected, measured note set.
       drawLive(spectrum.chroma,result.pcs);
-      acceptIfStable(result);
+      acceptIfStable(result);recordChart(result);
       if(result.kind==="silence"){
         noPitchFrames++;
         if(noPitchFrames>=12)micHint("Microphone hears sound, but no clear musical pitch yet. Try a sustained note or move nearer the music.");
@@ -685,6 +1036,7 @@ footer code { font-family: var(--font-mono); }
       await ensureAudio();
       if(token!==generation || el.paused)return;
       const node=mediaNode(el);node.connect(analyser);
+      if(chart.el!==el&&chartFiles.has(el))selectChartSource(el,chartFiles.get(el));
       active=kind;refreshSource();startLoop();
       status("Playing and analyzing "+(el.dataset.filename||kind)+".");
     }catch(e){if(token===generation)status("Audio analysis could not start: "+e.message);}
@@ -717,6 +1069,7 @@ footer code { font-family: var(--font-mono); }
   }
   function closeVideo(){
     if(active==="video")cancelActive();
+    chartFiles.delete(video);if(chart.el===video)selectChartSource(null,null);
     video.pause();
     video.removeAttribute("src");video.load();video.hidden=true;
     if(videoURL){URL.revokeObjectURL(videoURL);videoURL=null;}
@@ -736,13 +1089,16 @@ footer code { font-family: var(--font-mono); }
       el.src=videoURL;
       $("video-empty").hidden=true;
       $("btn-clear-video").hidden=false;
-      $("video-hint").textContent="Analyzing the sound of this local video when it plays. The file stays on your device.";
+      $("video-hint").textContent="Analyzing the sound of this local video when it plays. Use the timed chord chart below to review bars and beats. The file stays on your device.";
     }else{
       if(audioURL)URL.revokeObjectURL(audioURL);
       audioURL=URL.createObjectURL(file);el.src=audioURL;
     }
     el.dataset.filename=file.name;
     el.hidden=false;
+    chartFiles.set(el,file);
+    $("chart-offset").value="0";chartParams();
+    selectChartSource(el,file);
     status("Loaded "+file.name+". Press Play if playback does not start automatically.");
     const token=generation;
     try{
@@ -796,7 +1152,7 @@ footer code { font-family: var(--font-mono); }
   }
   $("btn-load-video").addEventListener("click",loadReference);
   $("video-url").addEventListener("keydown",e=>{if(e.key==="Enter")loadReference();});
-  window.addEventListener("pagehide",()=>{cancelActive();if(audioURL)URL.revokeObjectURL(audioURL);if(videoURL)URL.revokeObjectURL(videoURL);});
+  window.addEventListener("pagehide",()=>{stopChartScan();cancelActive();if(audioURL)URL.revokeObjectURL(audioURL);if(videoURL)URL.revokeObjectURL(videoURL);});
   buildPiano();buildFretboard();updateMic(false);refreshSource();
 })();
 </script>
