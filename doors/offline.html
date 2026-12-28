@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>A Hundred Doors · Offline edition</title><style>body{font:17px/1.55 system-ui;color:#192f53;background:#fbf6ea;margin:6vh auto;padding:0 5%;max-width:46rem}h1{font:2.5rem Georgia}a{color:#135580}section{padding:1em;margin:1em 0;background:white;border-radius:12px}summary{cursor:pointer}pre{max-height:16em;overflow:auto;font-size:13px}</style><a href="./">← A Hundred Doors</a><h1>Take the course offline</h1><p>Download the <a href="HundredDoors.zip" download>complete ZIP</a> and unzip it, or save all three pages in the same folder. Open index.html to begin. Microphone access works best on the live site.</p><main>Checking the archive…</main><script>
+async function unpack(){
+ const root=document.querySelector('main'), res=await fetch('./HundredDoors.zip');if(!res.ok)throw Error('Archive unavailable');const bytes=await res.arrayBuffer(),view=new DataView(bytes);
+ const hex=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+ if(hex!=='c391c696c6383e6fe7aa4c6d44ba620e68b25ddbf62a891ec1a7955aa4ebc71f')throw Error('Archive has changed');
+ let offset=0;const pages=document.createDocumentFragment();
+ for(const label of ['index.html','studio.html','analyzer.html']){
+ const length=view.getUint32(offset+18,true),n=view.getUint16(offset+26,true),extra=view.getUint16(offset+28,true),start=offset+30+n+extra;
+ if(new TextDecoder().decode(bytes.slice(offset+30,offset+30+n))!=='doors/'+label)throw Error('Unexpected entry');
+ const stream=new Blob([bytes.slice(start,start+length)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+ const page=await new Response(stream).text();offset=start+length;
+ const card=document.createElement('section'),link=document.createElement('a'),details=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');
+ link.href=URL.createObjectURL(new Blob([page],{type:'text/html'}));link.download=label;link.textContent='Save '+label;summary.textContent='View '+label+' as text';pre.textContent=page;details.append(summary,pre);card.append(link,details);pages.append(card);
+ }
+ root.replaceChildren(pages)
+}
+unpack().catch(()=>document.querySelector('main').textContent='Individual downloads unavailable. Please use the ZIP above.')
+</script></html>
