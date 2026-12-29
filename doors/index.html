@@ -184,7 +184,7 @@ span.chip{cursor:default}
 <div id="app">
   <header id="bar">
     <a class="brand" href="#start">A <b>Hundred</b> Doors</a>
-    <nav id="tabs"><a href="#topics">Topics</a><a href="#map">Map</a><a href="#algos">Algorithms</a><a href="#threads">Threads</a><a href="#people">People</a><a href="#books">Books</a><a href="#notes">Notes</a></nav>
+    <nav id="tabs"><a href="#map">Map</a><a href="#algos">Algorithms</a><a href="#threads">Threads</a><a href="#people">People</a><a href="#books">Books</a><a href="#notes">Notes</a></nav>
     <a id="sync" href="/app" hidden></a>
     <span id="where"></span>
     <span class="pn"><button id="mode" type="button">Present</button><button id="prev" aria-label="Previous slide">&#8249;</button><button id="next" aria-label="Next slide">&#8250;</button></span>
@@ -2594,9 +2594,9 @@ function showStart(){curView='start';const last=+store('hd.last')||0;
     '<div class="card"><span class="k">Underneath</span><h3>Where it leads</h3><p>Each slide names its relations to others. Five kinds:</p><p class="row" style="margin-top:6px">'+rel+'</p><p style="margin-top:6px">Ten threads run through all ten movements. Follow one and the deck becomes a different course.</p></div>'+
     '<div class="card"><span class="k">Honesty marks</span><h3>What is known, and what is not</h3><p class="row"><span class="st K">we know</span><span class="st T">we think</span><span class="st O">nobody knows yet</span></p><p style="margin-top:6px">The simulations are toy models: true to the idea, not to the decimals. Parth is an AI; check dates and quotations before you rely on them.</p></div>'+
     '<div class="card"><span class="k">In code</span><h3>Every door opens onto code</h3><p>Each slide has an <b>In code</b> note: the algorithm that the idea becomes, in Python, Java and C++, folded away until you want it. All hundred algorithms have pages of their own, each beginning with where nature does the same thing. Every snippet was compiled and run in all three languages.</p></div>'+
-    '<div class="card"><span class="k">The whole</span><h3>One graph</h3><p><b>Topics</b> shows how it hangs together: science leads to computer science; that leads to operating systems and the kernel on one side, and to algorithms on the other; and the algorithms lead back to nature. <b>Map</b> shows the hundred doors and the lines between them.</p></div>'+
+    '<div class="card"><span class="k">The whole</span><h3>One map</h3><p><b>Map</b> shows the hundred doors, the ten movements they sit in, and the lines between them.</p></div>'+
     '<div class="card"><span class="k">Two ways in</span><h3>Present, or study</h3><p><b>Present</b> shows everything, for a projector. <b>Study</b> keeps each door closed until you have written what you think; your guesses collect under Notes. Opened from the class Parth app, a summary of how you explore goes to your record — never your keystrokes.</p></div>'+
-    '<div class="card"><span class="k">Keys</span><h3>Presenting</h3><p><kbd>→</kbd> <kbd>←</kbd> next and previous · <kbd>G</kbd> topic graph · <kbd>M</kbd> map · <kbd>A</kbd> algorithms · <kbd>T</kbd> threads · <kbd>N</kbd> notes · <kbd>Home</kbd> this page. Or type a slide number and press <kbd>Enter</kbd>.</p></div></div></div>';
+    '<div class="card"><span class="k">Keys</span><h3>Presenting</h3><p><kbd>→</kbd> <kbd>←</kbd> next and previous · <kbd>M</kbd> map · <kbd>A</kbd> algorithms · <kbd>T</kbd> threads · <kbd>N</kbd> notes · <kbd>Home</kbd> this page. Or type a slide number and press <kbd>Enter</kbd>.</p></div></div></div>';
   setBar('',0)}
 
 function showMap(){curView='map';let chips='';for(const t in TH)chips+='<button class="chip th" data-th="'+t+'"><em>'+esc(TH[t][0])+'</em></button>';
@@ -2846,96 +2846,12 @@ function showNotes(){curView='notes';const P=profile(),j=journal().reverse(),pc=
     try{await navigator.clipboard.writeText(txt);b.textContent='Copied'}catch(_){b.textContent='Copy blocked: select the text instead'}});
   setBar('Notes',curN)}
 
-/* ---- views_topics.js ---- */
-// The topic graph: science → computer science → (operating systems → kernel) and (algorithms → nature) → science.
-// Nothing here is drawn by hand. The small dots are the things that exist (movements, Atlas units, kernel tours,
-// algorithm families, algorithms taken from nature) and the fine lines are the links that exist between them:
-// bridge.json, each algorithm's doors and OS chapter, and the unit-to-tour table below.
-const TUNITS=['processes','scheduling','concurrency','memory','filesystems','storage','distributed','security'];
-const TOURS=[['boot','Boot'],['syscall','System calls'],['fork','fork'],['scheduler','Scheduler'],['interrupts','Interrupts'],['memory','Memory'],['open','open'],['write','write']];
-const UNIT_TOURS={processes:['boot','syscall','fork'],scheduling:['scheduler','interrupts'],concurrency:['scheduler'],memory:['memory','fork'],filesystems:['open','write'],storage:['write'],security:['syscall'],distributed:[]};
-const HUBS=[{id:'science',name:'Science',x:.12,y:.5,say:'Eight movements of the deck: wonder, the sky, matter, chemistry, the Earth, life, the body and medicine, and the mind.'},
-  {id:'cs',name:'Computer science',x:.36,y:.5,say:'Two movements: chance, order and information, and computation. The line between this and science is one of the ten false walls.'},
-  {id:'os',name:'Operating systems',x:.62,y:.23,say:'The eight units of the OS Atlas: how one machine is shared among many programs.'},
-  {id:'kernel',name:'Kernel',x:.87,y:.23,say:'The xv6 kernel itself, read in the Kernel Explorer: eight guided tours through real code.'},
-  {id:'algos',name:'Algorithms',x:.62,y:.75,say:'A hundred algorithms in ten families, each family running beside one movement of the deck.'},
-  {id:'nature',name:'Nature',x:.87,y:.75,say:'The algorithms that were taken from nature or physics. And then the loop closes: nature is what science studies.'}];
-const HUBLINK=[['science','cs','leads to'],['cs','os','leads to'],['os','kernel','is built as'],['cs','algos','leads to'],['algos','nature','learned from'],['nature','science','loops back to']];
-const USHORT={processes:'Proc',scheduling:'Sched',concurrency:'Conc',memory:'Mem',filesystems:'Files',storage:'I/O',distributed:'Dist',security:'Sec'},TSHORT={scheduler:'sched',interrupts:'intr',memory:'mem'};
-const TG={sel:null,nodes:null,edges:null};
-function topicGraph(){if(TG.nodes)return TG;const N=[],E=[],by={},add=(o)=>{N.push(o);by[o.id]=o;return o};
-  HUBS.forEach(h=>add(Object.assign({hub:h.id,big:true},h)));
-  // each ring starts half a step off the axes, so that no dot sits on a line between two hubs
-  const ring=(hub,items,r)=>items.forEach((it,i)=>{const a=-Math.PI/2+TAU*(i+.5)/items.length;add(Object.assign({hub:hub,ax:Math.cos(a)*r,ay:Math.sin(a)*r},it))});
-  ring('science',[1,2,3,4,5,8,9,10].map(m=>({id:'m'+m,short:ROM[m],name:'Movement '+ROM[m]+' · '+MV[m].n,mv:m})),1);
-  ring('cs',[6,7].map(m=>({id:'m'+m,short:ROM[m],name:'Movement '+ROM[m]+' · '+MV[m].n,mv:m})),1);
-  ring('os',TUNITS.map(u=>({id:'u'+u,short:USHORT[u],name:'OS Atlas · '+(UNITN[u]||u),unit:u})),1);
-  ring('kernel',TOURS.map(t=>({id:'t'+t[0],short:TSHORT[t[0]]||t[0],name:'Kernel tour · '+t[1],tour:t[0]})),1);
-  ring('algos',FAM.map(f=>({id:'f'+f.n,short:ROM[f.n],name:'Family '+ROM[f.n]+' · '+f.habit,fam:f.n})),1);
-  ring('nature',ALGO.filter(a=>a.origin).map(a=>({id:'n'+a.id,short:String(a.id),name:a.name,algo:a.id})),1);
-  const link=(a,b,k)=>{if(by[a]&&by[b]){const e=E.find(x=>x[0]===a&&x[1]===b);if(e)e[2]++;else E.push([a,b,1,k])}};
-  for(const n in OSB){const b=OSB[n];link('m'+D[n].mv,b[0]==='kernel'?'tboot':'u'+b[1],'bridge')}
-  ALGO.forEach(a=>{a.doors.forEach(d=>link('m'+D[d[0]].mv,'f'+a.fam,'door'));if(a.os)link('f'+a.fam,'u'+a.os[0],'os');
-    if(a.origin){link('f'+a.fam,'n'+a.id,'born');link('n'+a.id,'m'+D[a.doors[0][0]].mv,'back')}});
-  for(const u in UNIT_TOURS)UNIT_TOURS[u].forEach(t=>link('u'+u,'t'+t,'tour'));
-  TG.nodes=N;TG.edges=E;TG.by=by;return TG}
-const EC={bridge:'#B58AD6',door:'#6EC1E4',os:'#B58AD6',born:'#7BC47F',back:'#F2C14E',tour:'#F0766A'};
-SIM.topics=function(E){const G=topicGraph();
-  const place=()=>{const W=E.W,H=E.H,r=Math.min(W*.08,H*.17);for(const n of G.nodes){const h=G.by[n.hub];n.px=h.x*W+(n.big?0:n.ax*r);n.py=h.y*H+(n.big?0:n.ay*r)}return r};
-  const near=(mx,my,r)=>{let b=null,bd=1e9;for(const n of G.nodes){const d=Math.hypot(n.px-mx,n.py-my)-(n.big?r*.5:0);if(d<bd&&d<(n.big?0:14)){bd=d;b=n}}return b};
-  E.click((mx,my)=>{const n=near(mx,my,place());if(n){TG.sel=n.id;topicPanel()}});
-  return function(){E.bg();const W=E.W,H=E.H,r=place(),x=E.x,hot=near(E.m.x,E.m.y,r),focus=hot?hot.id:TG.sel,fb=focus?G.by[focus]:null,fs=Math.max(10,Math.min(13,W/62));
-    for(const l of HUBLINK){const a=G.by[l[0]],b=G.by[l[1]],loop=l[0]==='nature';x.strokeStyle=loop?K.sun:K.dim;x.lineWidth=loop?2:3;x.setLineDash(loop?[6,6]:[]);x.beginPath();
-      if(loop){x.moveTo(a.px,a.py+r*1.25);x.bezierCurveTo(a.px,H*1.02,b.px,H*1.02,b.px,b.py+r*1.25)}else{x.moveTo(a.px,a.py);x.lineTo(b.px,b.py)}x.stroke();x.setLineDash([]);
-      const mx=(a.px+b.px)/2,my=loop?H*.955:(a.py+b.py)/2;if(W>520)E.t(l[2],mx,my-9,loop?K.sun:K.dim,fs-1,'center')}
-    for(const e of G.edges){const a=G.by[e[0]],b=G.by[e[1]],direct=fb&&(e[0]===focus||e[1]===focus),via=fb&&fb.big&&(a.hub===focus||b.hub===focus);
-      if(e[3]==='door'&&e[2]<4&&!direct)continue;     // weak ties between a movement and a family appear only when you point at one of them
-      x.globalAlpha=direct?.95:via?.45:.16;x.strokeStyle=EC[e[3]];x.lineWidth=direct?Math.min(3.5,1+e[2]*.3):1;x.beginPath();x.moveTo(a.px,a.py);x.quadraticCurveTo((a.px+b.px)/2,(a.py+b.py)/2+(a.hub===b.hub?0:(b.px-a.px)*.08),b.px,b.py);x.stroke()}
-    x.globalAlpha=1;
-    for(const n of G.nodes){const sel=n.id===TG.sel,h=n.id===focus;
-      if(n.big){E.c(n.px,n.py,r*.5,sel?'#24306a':'#162050');E.c(n.px,n.py,r*.5,sel||h?K.sun:K.dim,true,sel?2.5:1.5);const ws=n.name.split(' ');ws.forEach((w,i)=>E.t(w,n.px,n.py+(i-(ws.length-1)/2)*fs*1.15,K.ink,fs,'center','700'))}
-      else{const col=n.mv?MC[n.mv-1]:n.fam?MC[n.fam-1]:n.unit?K.plum:n.tour?K.coral:K.leaf;E.c(n.px,n.py,sel?6.5:h?5.5:4,sel?'#fff':col);
-        E.t(n.short,n.px+n.ax*13,n.py+n.ay*13,h||sel?K.ink:K.dim,fs-1.5,'center',h||sel?'700':'')}}
-    const f=fb;E.say(f?'<b>'+esc(f.name)+'</b>'+(f.say?' — '+esc(f.say):'')+(hot&&hot.id!==TG.sel?' &nbsp;(click to open)':''):'Point at anything; click to open it on the right.')}};
-
-function tLinks(id,dir){const G=topicGraph();return G.edges.filter(e=>e[dir?0:1]===id).map(e=>G.by[e[dir?1:0]])}
-function tNodeChip(n){return '<button class="chip th" data-tn="'+n.id+'"><span>'+esc(n.name)+'</span></button>'}
-function ext(href,inner){return PILOT?'<a class="chip os" href="'+href+'">'+inner+'</a>':'<span class="chip os" title="Opens from the class Parth app">'+inner+'</span>'}
-function topicPanel(){const G=topicGraph(),n=G.by[TG.sel],box=$('#tpanel',view);if(!box)return;
-  if(!n){box.innerHTML='<h2 class="sec" style="margin-top:0">How it all hangs together</h2><p><b>Science</b> asks what the world is and how we know. Its answers lead to <b>computer science</b>: information, computation, and systems that organise themselves.</p>'+
-      '<p>From there the course goes two ways. One way lies the machine: <b>operating systems</b>, and the <b>kernel</b> you can open and read. The other way lie <b>algorithms</b>, and some of the best of those were learned from <b>nature</b>, which is what science set out to study.</p>'+
-      '<p class="row">'+HUBS.map(hb=>tNodeChip(G.by[hb.id])).join('')+'</p><p style="color:var(--ink2)">Nothing in the picture is drawn by hand: every dot is something in the course, and every line is a link that exists. Click any of them.</p>';
-    box.querySelectorAll('[data-tn]').forEach(b=>b.addEventListener('click',()=>{TG.sel=b.dataset.tn;topicPanel()}));return}
-  let h='<h2 class="sec" style="margin-top:0">'+esc(n.name)+'</h2>';
-  const lst=a=>'<div class="list" style="grid-template-columns:1fr">'+a.join('')+'</div>',doorRow=k=>'<a href="#s'+k+'"><span class="n">'+k+'</span><span>'+esc(D[k].q)+'</span></a>',algoRow=a=>'<a href="#a'+a.id+'"><span class="n">'+a.id+'</span><span>'+esc(a.name)+' <small>'+esc(a.tag)+'</small></span></a>';
-  if(n.big){h+='<p>'+esc(n.say)+'</p><p class="row">'+G.nodes.filter(k=>k.hub===n.id&&!k.big).map(tNodeChip).join('')+'</p>';
-    if(n.id==='os')h+='<p class="row">'+ext('/atlas/concurrency','<em>OS Atlas</em><span>open the course units</span>')+'</p>';
-    if(n.id==='kernel')h+='<p class="row">'+ext('/kernel','<em>Kernel Explorer</em><span>open xv6 and read it</span>')+'</p>';
-    if(n.id==='algos')h+='<p class="row"><a class="chip al" href="#algos"><em>all 100</em><span>the index, by family and by interview topic</span></a></p>';
-    if(n.id==='nature')h+='<p style="color:var(--ink2)">These '+ALGO.filter(a=>a.origin).length+' were taken from nature or physics. For the other algorithms nature is a picture to think with, and each page says which it is.</p>'}
-  else if(n.mv){const m=n.mv;h+='<p>The wall: '+esc(MV[m].wall)+'. '+esc(MV[m].d)+'</p>'+lst(D.filter(s=>s&&s.mv===m).map(s=>doorRow(s.n)))}
-  else if(n.fam){const f=FAM[n.fam-1];h+='<p>'+esc(f.sub)+'.</p>'+lst(ALGO.filter(a=>a.fam===f.n).map(algoRow))}
-  else if(n.unit){const u=n.unit,ds=Object.keys(OSB).filter(k=>OSB[k][1]===u),as=ALGO.filter(a=>a.os&&a.os[0]===u);
-    h+='<p class="row">'+ext('/atlas/'+u,'<em>OS Atlas</em><span>open '+esc(UNITN[u]||u)+'</span>')+'</p>'+(ds.length?'<p class="lab">Doors that lead here</p>'+lst(ds.map(k=>'<a href="#s'+k+'"><span class="n">'+k+'</span><span>'+esc(D[k].q)+'<br><small>'+esc(OSB[k][3])+'</small></span></a>')):'')+
-      (as.length?'<p class="lab" style="margin-top:1em">Algorithms at work in it</p>'+lst(as.map(a=>'<a href="#a'+a.id+'"><span class="n">'+a.id+'</span><span>'+esc(a.name)+'<br><small>'+esc(a.os[2])+'</small></span></a>')):'')+
-      (!ds.length&&!as.length?'<p style="color:var(--ink2)">No door or algorithm links here yet.</p>':'')}
-  else if(n.tour){h+='<p>A guided walk through the real xv6 source, one stop at a time, predicting before each reveal.</p><p class="row">'+ext('/kernel','<em>Kernel Explorer</em><span>open xv6</span>')+'</p>'}
-  else if(n.algo){const a=AL[n.algo];h+='<p class="born">'+esc(a.origin)+'</p><p>'+esc(a.nature)+'</p>'+lst([algoRow(a)].concat(a.doors.map(d=>doorRow(d[0]))))}
-  if(!n.big){const out=tLinks(n.id,true),inn=tLinks(n.id,false);
-    if(out.length)h+='<p class="lab" style="margin-top:1em">Leads to</p><p class="row">'+out.map(tNodeChip).join('')+'</p>';
-    if(inn.length)h+='<p class="lab" style="margin-top:1em">Reached from</p><p class="row">'+inn.map(tNodeChip).join('')+'</p>'}
-  box.innerHTML=h;box.querySelectorAll('[data-tn]').forEach(b=>b.addEventListener('click',()=>{TG.sel=b.dataset.tn;topicPanel()}))}
-function showTopics(){curView='topics';
-  view.innerHTML='<div class="wrap"><div class="mapbox"><div class="sim"><div class="stage"><canvas aria-label="The topic graph: science, computer science, operating systems, kernel, algorithms, nature"></canvas></div><div class="ctl"></div><div class="say"></div>'+
-    '<p class="cap">Science → computer science → operating systems → kernel, and → algorithms → nature, which is where science began. The small dots are movements, course units, kernel tours, algorithm families and the algorithms taken from nature; the fine lines are the links that exist between them.</p></div><div id="tpanel"></div></div></div>';
-  setBar('Topics',curN);topicPanel();runSim('topics',{},$('canvas',view),$('.ctl',view),$('.say',view))}
-
 /* ---- zz_boot.js ---- */
 // Navigation and start-up.
 for(const s of D){if(!s)continue;for(const l of s.links)(BACK[l[0]]=BACK[l[0]]||[]).push([s.n,l[1],l[2]])}
 function nav(h,quiet,how){stopSim();const m=/^s(\d+)$/.exec(h||''),am=/^a(\d+)$/.exec(h||''),xm=/^x(\d+)$/.exec(h||''),root=document.documentElement;
   if(h==='print')return showPrint();if(curView==='print'){root.classList.remove('printing');root.removeAttribute('data-theme')}
-  if(h==='s101')showCoda();else if(m&&D[+m[1]]){noteMove(how,+m[1]);showSlide(+m[1])}else if(xm&&SIDE[+xm[1]])showSide(+xm[1]);else if(am&&AL[+am[1]]){noteMove(how);showAlgo(+am[1])}else if(h==='algos')showAlgos();else if(h==='topics')showTopics();else if(h==='map')showMap();else if(h==='threads')showThreads();else if(h==='people')showPeople();else if(h==='books')showBooks();else if(h==='notes')showNotes();else{h='start';showStart()}
+  if(h==='s101')showCoda();else if(m&&D[+m[1]]){noteMove(how,+m[1]);showSlide(+m[1])}else if(xm&&SIDE[+xm[1]])showSide(+xm[1]);else if(am&&AL[+am[1]]){noteMove(how);showAlgo(+am[1])}else if(h==='algos')showAlgos();else if(h==='topics')location.replace('#map');else if(h==='map')showMap();else if(h==='threads')showThreads();else if(h==='people')showPeople();else if(h==='books')showBooks();else if(h==='notes')showNotes();else{h='start';showStart()}
   view.scrollTop=0;if(!quiet){try{history.replaceState(null,'','#'+h)}catch(_){}}}
 function step(d){if(curView==='s101')return nav(d<0?'s100':'map');const al=/^a(\d+)$/.exec(curView);if(al){const k=+al[1]+d;return nav(AL[k]?'a'+k:'algos',false,'seq')}
   const onSlide=/^[sx]\d+$/.test(curView);let n=onSlide?curN+d:(d>0?(curView==='start'?1:Math.max(1,curN)):curN||1);if(n<1)return nav('start');if(n>100)return nav('s101');nav('s'+n,false,'seq')}
@@ -2944,7 +2860,7 @@ $('#prev').addEventListener('click',()=>step(-1));$('#next').addEventListener('c
 let typed='',typedAt=0;
 document.addEventListener('keydown',e=>{const t=e.target,tag=t&&t.tagName;if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
   const k=e.key;if(k==='ArrowRight'||k==='PageDown'){e.preventDefault();step(1)}else if(k==='ArrowLeft'||k==='PageUp'){e.preventDefault();step(-1)}
-  else if(k==='Home'){e.preventDefault();nav('start')}else if(k==='m'||k==='M')nav('map');else if(k==='a'||k==='A')nav('algos');else if(k==='g'||k==='G')nav('topics');else if(k==='t'||k==='T')nav('threads');else if(k==='n'||k==='N')nav('notes');
+  else if(k==='Home'){e.preventDefault();nav('start')}else if(k==='m'||k==='M')nav('map');else if(k==='a'||k==='A')nav('algos');else if(k==='t'||k==='T')nav('threads');else if(k==='n'||k==='N')nav('notes');
   else if(/^\d$/.test(k)){const now=Date.now();typed=(now-typedAt<1500?typed:'')+k;typedAt=now}
   else if(k==='Enter'&&typed&&tag!=='BUTTON'&&tag!=='A'){const n=+typed;typed='';if(D[n]||n===101)nav('s'+n,false,'index')}});
 window.addEventListener('hashchange',()=>{if(curView!=='print')nav((location.hash||'').slice(1),true)});
